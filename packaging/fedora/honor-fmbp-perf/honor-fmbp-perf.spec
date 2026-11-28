@@ -4,7 +4,7 @@
 # HONOR MagicBook Pro 14 2025, FMB-P). Upstream: https://github.com/yhshzh/honor-fmbp-perf
 
 Name:           honor-fmbp-perf
-Version:        0.1.0
+Version:        0.1.1
 Release:        1%{?dist}
 Summary:        High Performance Mode daemon for the HONOR MagicBook Pro 14 (FMB-P)
 License:        GPL-2.0-or-later
@@ -64,5 +64,8 @@ echo "enable honor-perf.service" > %{buildroot}%{_presetdir}/50-honor-perf.prese
 %config(noreplace) %{_sysconfdir}/default/honor-perf
 
 %changelog
+* Sat Nov 28 2026 René Fritz <13253123+colorcube@users.noreply.github.com> - 0.1.1-1
+- Update to v0.1.1: power profile sync over D-Bus (works with tuned-ppd)
+
 * Wed Nov 25 2026 René Fritz <13253123+colorcube@users.noreply.github.com> - 0.1.0-1
 - Initial package of yhshzh's honor-fmbp-perf v0.1.0
