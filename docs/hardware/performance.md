@@ -22,7 +22,8 @@ needs three layers working together:
    PL1/TCC/ITMT. thermald 2.5.13 ignores the separate *PL2 AP Policy*, so PL2 stays at
    50 W.
 3. **DTT keep-alive**: unless something writes to `/sys/bus/platform/devices/INTC1042:00/imok`,
-   the EC clamps package power to **50 W**. thermald doesn't do this yet.
+   the EC clamps package power to **50 W**. Released thermald versions don't do this yet
+   (see Upstream below).
 
 The balanced profile of `power-profiles-daemon` uses EPP 128, which held the 225H to
 about 25 W. Honor uses EPP 64 for AC balanced.
@@ -44,8 +45,8 @@ needs the stock driver.
 [COPR](https://copr.fedorainfracloud.org/coprs/colorcube/honor-fmbp/). It is optional
 and not part of `honor-magicbook-pro-14`. The service starts after installation, or
 right away with `sudo systemctl start honor-perf`. Use `honor-perf status|high|balanced`
-or Fn+P. On Fedora, `powerprofilesctl` doesn't exist (tuned-ppd), so the profile sync
-is skipped; that's harmless.
+or Fn+P. Since v0.1.1 the power profile (balanced/performance) is synced over D-Bus,
+which works with both tuned-ppd (Fedora's default) and power-profiles-daemon.
 
 Measured on a global FMB-P (Core Ultra 9 285H, BIOS 1.13, Fedora 45), full load on AC:
 
@@ -60,7 +61,10 @@ Measured on a global FMB-P (Core Ultra 9 285H, BIOS 1.13, Fedora 45), full load 
   `0x2a0`/`0x2a1`/`0x2a6`) to huawei-wmi
   ([cover letter](https://lore.kernel.org/r/69C3BBDEF214121E+20261118161311.17252-1-12313607@mail.sustech.edu.cn)).
   It is under review by Ilpo Järvinen, and yhshzh tested it on an FMB-P.
-- **thermald:** `imok` and the PL2 AP Policy remain open. Help is welcome.
+- **thermald:** yhshzh's `imok` keep-alive handling (answering the firmware's
+  `INT3400` `THERMAL_EVENT_KEEP_ALIVE`) was accepted into the `thermald_next_reorg`
+  branch ([intel/thermal_daemon#627](https://github.com/intel/thermal_daemon/pull/627))
+  and will be in a future release. The PL2 AP Policy is still open. Help is welcome.
 
 Credit: **yhshzh** (full analysis, measurements, honor-fmbp-perf), **Fuwei Xie** (kernel series), **tsukasagenesis**
 (power-profiles-daemon notes).
