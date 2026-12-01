@@ -5,8 +5,11 @@
 # ACPI-override cpio to every generated initramfs. Install as
 # /etc/initcpio/post/10-acpi-override. The -lts image is left stock as a rescue entry.
 # Args from mkinitcpio: $1 = kernel image, $2... = generated initramfs images.
+# Decide on the kernel, not the image name: wrappers such as limine-mkinitcpio
+# generate into a temp file (/tmp/limine-mkinitcpio.*/initramfs) that never says -lts.
 cpio=/usr/lib/honor-fmbp/acpi-override.cpio
 [[ -f $cpio ]] || exit 0
+[[ $1 == *-lts* || ${KERNELVERSION:-} == *-lts* ]] && exit 0
 for img in "${@:2}"; do
     [[ -f $img ]] || continue
     [[ $img == *-lts* ]] && continue
