@@ -15,7 +15,7 @@ away.
 |---|---|---|
 | [@drphilth](https://github.com/drphilth) (Philip Walsh) | DSDT root-cause analysis, minimal DSDT patch and build pipeline, touchscreen PowerResource, Chinese-SKU derivation, keyboard backlight driver, udev rules, battery service, Ubuntu packages | `dsdt/`, `fixes/honor-fmbp-kbdlight/`, `fixes/udev/`, `fixes/battery/`, `docs/dsdt-root-cause.md`, [honor-magicbook-pro-14-ubuntu](https://github.com/drphilth/honor-magicbook-pro-14-ubuntu) |
 | [@denis-bb](https://github.com/denis-bb) | first public DSDT fix and stock disassemblies, HDR EDID, many tests | [honor-fmb-p-dsdt](https://github.com/denis-bb/honor-fmb-p-dsdt), #1 #9 #14 #16 |
-| [@tsukasagenesis](https://github.com/tsukasagenesis) | installer, fan RPM driver, Fn-key map, libfprint fallback, battery preset mechanism, S3 analysis, ACPI notes | PR #21, `install.sh`, `fixes/honor-fmbp-hwmon/`, `fixes/huawei-wmi-dkms/`, `docs/acpi-dsm-notes.md` |
+| [@tsukasagenesis](https://github.com/tsukasagenesis) | installer, fan RPM driver, Fn-key map, libfprint fallback, battery preset mechanism, S3 analysis, ACPI notes, BIOS 1.18 hardware test (#22), Limine rescue-hook fix (#45) | PR #21, `install.sh`, `fixes/honor-fmbp-hwmon/`, `fixes/huawei-wmi-dkms/`, `docs/acpi-dsm-notes.md` |
 | [@nikube](https://github.com/nikube) | root cause and hwdb fix for the touchpad ghost brightness keys, libfprint USB-reset finding, status overview | `fixes/udev/61-honor-fmbp-touchpad.hwdb`, #3 #10 #21 |
 | [@codethinki](https://github.com/codethinki) | DSDT-only touchscreen fix, libfprint MR !666 | denis-bb PR #10, `fixes/libfprint/` |
 | [@egormanga](https://github.com/egormanga) (Egor Vorontsov) | FMB-P key assignments in Huawei-WMI | [Huawei-WMI#93](https://github.com/aymanbagabas/Huawei-WMI/pull/93) |
@@ -52,7 +52,7 @@ away.
 | [@westi77](https://github.com/westi77) (Bulat) | EgisTec `1c7a:05aa` fingerprint guide |
 | [@DoMaLo](https://github.com/DoMaLo) (Dmitriy Gushchin) | EgisTec `1c7a:05aa` fingerprint script |
 | [@feraxhp](https://github.com/feraxhp) | FPC `10a5:a920` fingerprint fork |
-| [@mrueg](https://github.com/mrueg) (Manuel Rüger) | libfprint upstream tracking, BIOS 1.16/1.17 binary analysis (1.17 fixes NFC0) (#22), DSDT variant selection rules (drphilth#7), udev/battery fixes |
+| [@mrueg](https://github.com/mrueg) (Manuel Rüger) | libfprint upstream tracking, BIOS 1.16/1.17/1.18 binary analysis (1.17 fixes NFC0) (#22), DSDT variant selection rules (drphilth#7), udev/battery fixes |
 | [@BargainSir](https://github.com/BargainSir) | factory colour calibration data (#19) |
 | [@domakira](https://github.com/domakira) (Akhil Domichen) | BIOS 1.16 (#18, #22) |
 | [@mikoff](https://github.com/mikoff) | BIOS 20260509 (#22) |
