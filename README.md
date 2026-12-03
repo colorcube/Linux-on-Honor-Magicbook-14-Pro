@@ -12,13 +12,15 @@ limit.
 
 ## Status
 
-Tested on BIOS 1.13 (global), Fedora 44, kernel 7.3. Details:
-[docs/testing.md](docs/testing.md).
+Tested on BIOS 1.13 (global), Fedora 44/45, kernel 7.3, and by contributors on BIOS
+1.16/1.18, Chinese units, Arch/CachyOS. Since **BIOS 1.17** the firmware DSDT loads
+without the override; it is then only needed for the touchscreen
+([docs/bios.md](docs/bios.md)). Details: [docs/testing.md](docs/testing.md).
 
 | Component | Stock kernel ≥ 7.0 | With this repo | Details |
 |---|---|---|---|
 | Boot, NVMe, keyboard | ✅ (keyboard since 6.19) | ✅ | [keyboard](docs/hardware/keyboard.md) |
-| Touchpad, USB-C, battery info, thermals | ❌ firmware DSDT aborts loading | ✅ DSDT override | [dsdt/](dsdt/) |
+| Touchpad, USB-C, battery info, thermals | ❌ firmware DSDT aborts loading (✅ since BIOS 1.17) | ✅ DSDT override | [dsdt/](dsdt/) |
 | Touchscreen (FocalTech FTSC1000) | ❌ never powered | ✅ DSDT override + udev | [dsdt/](dsdt/), [fixes/udev/](fixes/udev/) |
 | Screen jumps dark/bright (touchpad ghost keys) | ❌ | ✅ hwdb | [fixes/udev/](fixes/udev/) |
 | Fn keys (touchpad, camera, Fn+P, Fn+R, backlight) | partly | ✅ DKMS | [fixes/huawei-wmi-dkms/](fixes/huawei-wmi-dkms/) |

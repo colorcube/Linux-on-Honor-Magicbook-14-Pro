@@ -8,6 +8,7 @@ results through an issue or PR, and include the output of `tools/honor-fmbp-diag
 | ID | Model | BIOS | SKU | CPU | Distro | Tester |
 |---|---|---|---|---|---|---|
 | A | FMB-P M1030 / C100 | 1.13 (05/08/2025) | global | Core Ultra 9 285H | Fedora 44 KDE | colorcube |
+| B | FMB-P M1020 | 1.18 (11/02/2026) | global | Core Ultra 9 285H | CachyOS, Limine | tsukasagenesis |
 
 ## Results
 
@@ -40,3 +41,6 @@ results through an issue or PR, and include the output of `tools/honor-fmbp-diag
 | 2026-11-24 | A | 7.3.4-300.fc45 | honor-fmbp 1.0.7 (local RPMs) on a running system | ✅ | Override active, so the existing global selection is kept and the initramfs is not rebuilt. DKMS modules "unchanged". Touchscreen OK. |
 | 2026-11-24 | A | 7.3.4-300.fc45 | honor-fmbp 1.0.8 (local RPMs): udev rules on eventN only, battery rule on huawei-wmi bind | ✅ | After `udevadm trigger -c add` for input devices: 0 failed RUN messages (before: one per add/change). Touchscreen ghost still inhibited, touchscreen OK. Simulated `bind` of huawei-wmi: charge limit stays `70 90`. |
 | 2026-11-25 | A | 7.3.4-300.fc45 | `honor-fmbp-perf` 0.1.0 (yhshzh), local RPM | ✅ | Full load on AC (stress-ng, RAPL): without the daemon 50.1 W (PL2 50 W), daemon Smart Mode 80.0 W (PL2 80 W), High Performance 92.7 W (PL1 75 / PL2 115 W). The 285H DataVault is parsed correctly. On Fedora `powerprofilesctl` is missing (tuned-ppd), so the sync is skipped. |
+| 2026-12-01 | B | 6.18.65 LTS (no override) | stock BIOS 1.18 DSDT | ✅ | Table loads completely: touchpad, `BAT0`/`ADP1`, 13 thermal zones, lid. Only the 3 known harmless `AE_NOT_FOUND`. Touchscreen not powered (no `_PR0`). ([#22](https://github.com/colorcube/Linux-on-Honor-Magicbook-14-Pro/issues/22#issuecomment-7329531419)) |
+| 2026-12-01 | B | 7.3.6 (linux-cachyos) | `install.sh` with `dsdt/build.sh` from the 1.18 firmware | ✅ | NFC0 step skipped, PowerResource injected, OEM rev 2 → 3. Touchscreen works also after suspend/resume. Fn keys, kbdlight, fans, charge limit 70/90 (EC mode 02) OK. Needs `--skip-deps` on CachyOS (wrong headers package). |
+| 2026-12-01 | B | 7.3.6 / LTS | mkinitcpio hook with `limine-mkinitcpio` (#45) | ✅ | The LTS image now stays stock as a rescue entry. |
