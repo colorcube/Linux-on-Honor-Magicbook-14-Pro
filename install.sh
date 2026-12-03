@@ -92,16 +92,34 @@ dsdt_sku()  {
 
 # ------------------------------------------------------------------ deps
 
+# Arch and derivatives: the headers package belongs to the package that owns the running
+# kernel (linux-lts -> linux-lts-headers, linux-cachyos -> linux-cachyos-headers, ...).
+pacman_headers() {
+    local kpkg
+    kpkg=$(pacman -Qqo "/usr/lib/modules/$(uname -r)/vmlinuz" 2>/dev/null) || return 1
+    pacman -Si "$kpkg-headers" >/dev/null 2>&1 || pacman -Qq "$kpkg-headers" >/dev/null 2>&1 || return 1
+    echo "$kpkg-headers"
+}
+
 install_deps() {
-    local mods=" $MODULES " pk=()
+    local mods=" $MODULES " pk=() dkms=0 hdr
     [[ $mods = *" dsdt "* ]] && pk+=(acpica-tools python3 perl cpio)
-    [[ $mods =~ \ (wmi|hwmon|kbdlight)\  ]] && pk+=(dkms)
+    [[ $mods =~ \ (wmi|hwmon|kbdlight)\  ]] && { pk+=(dkms); dkms=1; }
     [[ ${#pk[@]} -gt 0 ]] || return 0
+    case $PKG in
+    dnf)    (( dkms )) && pk+=("kernel-devel-$(uname -r)") ;;
+    pacman) pk=("${pk[@]/acpica-tools/acpica}"); pk=("${pk[@]/python3/python}")
+            if (( dkms )); then
+                if hdr=$(pacman_headers); then pk+=("$hdr")
+                else warn "can't tell which headers package matches kernel $(uname -r) — install it yourself"; fi
+            fi ;;
+    apt)    (( dkms )) && pk+=("linux-headers-$(uname -r)") ;;
+    esac
     log "Installing dependencies ($PKG): ${pk[*]}"
     case $PKG in
-    dnf)    dnf install -y "${pk[@]}" "kernel-devel-$(uname -r)" ;;
-    pacman) pacman -S --needed --noconfirm "${pk[@]/acpica-tools/acpica}" linux-headers ;;
-    apt)    apt-get install -y "${pk[@]}" "linux-headers-$(uname -r)" ;;
+    dnf)    dnf install -y "${pk[@]}" ;;
+    pacman) pacman -S --needed --noconfirm "${pk[@]}" ;;
+    apt)    apt-get install -y "${pk[@]}" ;;
     *)      warn "unknown package manager — install ${pk[*]} and kernel headers yourself" ;;
     esac
 }
