@@ -22,20 +22,38 @@
 static struct platform_device *fmbp_pdev;
 static struct device *fmbp_hwmon_dev;
 
+/*
+ * The two bytes are separate EC reads and the EC keeps updating the word in
+ * between. When the speed crosses a multiple of 256 RPM, a plain lo-then-hi
+ * read can combine an old and a new byte (2559 -> 2560 read as 2815 or 2304).
+ * Read hi, lo, hi and accept lo only if hi did not change around it.
+ */
+#define FMBP_FAN_READ_TRIES	3
+
 static int fmbp_read_fan(u8 lo_addr, u8 hi_addr, long *rpm)
 {
-	u8 lo, hi;
-	int ret;
+	u8 lo, hi, hi2;
+	int ret, i;
 
-	ret = ec_read(lo_addr, &lo);
-	if (ret)
-		return ret;
 	ret = ec_read(hi_addr, &hi);
 	if (ret)
 		return ret;
 
-	*rpm = (hi << 8) | lo;
-	return 0;
+	for (i = 0; i < FMBP_FAN_READ_TRIES; i++) {
+		ret = ec_read(lo_addr, &lo);
+		if (ret)
+			return ret;
+		ret = ec_read(hi_addr, &hi2);
+		if (ret)
+			return ret;
+		if (hi2 == hi) {
+			*rpm = (hi << 8) | lo;
+			return 0;
+		}
+		hi = hi2;
+	}
+
+	return -EAGAIN;
 }
 
 static int fmbp_hwmon_read(struct device *dev, enum hwmon_sensor_types type,
