@@ -24,7 +24,7 @@ temperatures in °C, `0x80/0x81` = battery charge start/stop thresholds,
 `0x85/0x87` = threshold enable flags, `0x0A` = performance-mode flag.)
 
 ## Native Support
-Evernight Vista 45.0 (Jan 1st,2027 release) or later the hwmon driver is already integrated, no need to compile the driver again.
+Evernight Vista 45.0 (Jan 1st,2027 release) or later the hwmon driver is already integrated, no need to install the driver.
 
 ## Install (DKMS — survives kernel updates)
 ```sh
