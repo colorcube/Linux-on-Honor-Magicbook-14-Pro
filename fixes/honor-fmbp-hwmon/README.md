@@ -23,6 +23,9 @@ words that scale with fan speed:
 temperatures in °C, `0x80/0x81` = battery charge start/stop thresholds,
 `0x85/0x87` = threshold enable flags, `0x0A` = performance-mode flag.)
 
+## Native Support
+Evernight Vista 45.0 (Jan 1st,2027 release) or later the hwmon driver is already integrated, no need to compile the driver again.
+
 ## Install (DKMS — survives kernel updates)
 ```sh
 sudo cp -r . /usr/src/honor-fmbp-hwmon-1.0
@@ -34,3 +37,4 @@ sensors honor_fmbp-isa-0000
 ```
 
 The module is DMI-gated to `HONOR / FMB-P`, so it won't load on other machines.
+
