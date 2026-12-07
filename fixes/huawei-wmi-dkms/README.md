@@ -30,6 +30,9 @@ patch huawei-wmi.c < fmbp-keymap.patch
 
 Battery thresholds need **no** driver change; see [`../battery/`](../battery/).
 
+## Native Support
+Evernight Vista 45.0 (Jan 1st,2027 release) or later the wmi driver with FMB-P hotkeys is already integrated, so there's no need to install the driver.
+
 ## Install
 
 ```sh
