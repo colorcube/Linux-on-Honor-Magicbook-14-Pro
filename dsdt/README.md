@@ -89,8 +89,7 @@ sudo dracut --force --regenerate-all
 ```
 
 On Arch (mkinitcpio), `honor-magicbook-pro-14` configures the native `acpi_override`
-hook automatically; see [docs/install/arch.md](../docs/install/arch.md#dsdt-overrides-and-local-builds)
-for manual/local builds.
+hook automatically. See the Arch guide for [override and rescue setup](../docs/install/arch.md#dsdt-override).
 
 After a reboot, `journalctl -k | grep "Table Upgrade"` should show
 `override [DSDT-HONOR-ARL]`.

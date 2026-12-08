@@ -66,7 +66,7 @@ Run the following as a regular user:
 
 ```bash
 sudo pacman -S --needed base-devel git linux-headers
-git clone --depth 1 https://github.com/colorcube/Linux-on-Honor-Magicbook-14-Pro.git
+git clone https://github.com/colorcube/Linux-on-Honor-Magicbook-14-Pro.git
 cd Linux-on-Honor-Magicbook-14-Pro
 ./packaging/arch/install.sh
 sudo reboot
