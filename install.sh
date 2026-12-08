@@ -197,12 +197,15 @@ dsdt_install() {
 }
 
 dsdt_uninstall() {
+    # Clean up the mkinitcpio post hook and CPIO installed before b589062
+    # (dsdt: switch mkinitcpio to native acpi_override hook).
+    rm -f /etc/initcpio/post/10-acpi-override "$LIB/acpi-override.cpio"
     rm -f /etc/dracut.conf.d/10-honor-fmbp-dsdt.conf \
           /etc/initcpio/acpi_override/honor-fmbp.aml \
           /etc/initramfs-tools/hooks/honor-fmbp-dsdt "$STATE/dsdt.info"
     rm -rf "$LIB/acpi"
     if [[ "$INITRAMFS" == mkinitcpio ]]; then
-        warn "Remove acpi_override from the presets that no longer need it, then rebuild their images."
+        warn "Remove acpi_override from the presets that no longer need it, then rebuild their images before rebooting."
     else
         regen_initramfs
     fi
