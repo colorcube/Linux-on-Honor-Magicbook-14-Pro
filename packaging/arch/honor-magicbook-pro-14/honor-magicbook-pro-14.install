@@ -14,7 +14,7 @@ _select_prebuilt_dsdt() {
 post_install() {
     _select_prebuilt_dsdt
     printf '%s\n' \
-        'DSDT verification, manual builds and rollback: https://github.com/colorcube/Linux-on-Honor-Magicbook-14-Pro/blob/main/docs/install/arch.md#dsdt-overrides-and-local-builds' \
+        'DSDT verification, manual builds and rollback: https://github.com/colorcube/Linux-on-Honor-Magicbook-14-Pro/blob/main/docs/install/arch.md#5-advanced' \
         'Optional charge limits: https://github.com/colorcube/Linux-on-Honor-Magicbook-14-Pro/blob/main/fixes/battery/README.md'
 }
 

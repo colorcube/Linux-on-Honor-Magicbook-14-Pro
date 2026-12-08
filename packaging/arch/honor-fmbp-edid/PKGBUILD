@@ -2,20 +2,31 @@
 # SPDX-FileCopyrightText: 2026 the Linux-on-Honor-Magicbook-14-Pro contributors
 
 pkgname=honor-fmbp-edid
-pkgver=1.0.9
+# Local build placeholder; makepkg derives the actual version via pkgver().
+pkgver=0
 pkgrel=1
 pkgdesc='Patched EDID for HDR on the HONOR MagicBook Pro 14 (FMB-P) internal panel'
 arch=('any')
 url='https://github.com/colorcube/Linux-on-Honor-Magicbook-14-Pro'
 license=('LicenseRef-OEM-firmware-derived' 'CC-BY-4.0' 'GPL-2.0-or-later')
+makedepends=('git')
 optdepends=('grub: automatically configure the EDID override for standard GRUB setups'
             'mkinitcpio: include the EDID in the initramfs')
 install=$pkgname.install
-source=("$url/releases/download/v$pkgver/honor-fmbp-$pkgver-arch.tar")
-b2sums=('0cbb384e1de85ee6fcd65ef7fd485979c893d0b05d089f9cab2b16ecfe84b66a5286111734f55c2e96bf973587109d689806b7193ce742cf9aad8f43d4479c81')
+
+pkgver() {
+    local checkout="${HONOR_FMBP_SOURCE_DIR:-$startdir/../../..}" version revision commit
+    if version=$(git -C "$checkout" describe --tags --long --match 'v[0-9]*' HEAD 2>/dev/null); then
+        printf '%s\n' "${version#v}" | sed -E 's/-([0-9]+)-g([0-9a-f]+)$/.r\1.g\2/'
+    else
+        revision=$(git -C "$checkout" rev-list --count HEAD) || return 1
+        commit=$(git -C "$checkout" rev-parse --short HEAD) || return 1
+        printf 'r%s.g%s\n' "$revision" "$commit"
+    fi
+}
 
 package() {
-    cd "$srcdir/honor-fmbp-$pkgver"
+    cd "${HONOR_FMBP_SOURCE_DIR:-$startdir/../../..}" || return 1
 
     install -Dm644 fixes/edid/edp-hdr.bin "$pkgdir/usr/lib/firmware/edid/honor-fmbp/edp-hdr.bin"
     install -Dm644 fixes/edid/mkinitcpio-honor-fmbp-edid.conf "$pkgdir/etc/mkinitcpio.conf.d/50-honor-fmbp-edid.conf"

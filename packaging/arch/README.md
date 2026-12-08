@@ -9,45 +9,50 @@ This directory contains PKGBUILDs and helper scripts for Arch Linux:
 |---|---|
 | `honor-magicbook-pro-14` | Prebuilt DSDT + mkinitcpio hook, udev/hwdb quirks, 3 DKMS drivers, diagnostic tools, charge-limit service |
 | `honor-fmbp-edid` | Optional HDR EDID firmware for the internal panel (auto-configures standard GRUB) |
-| `honor-fmbp-libfprint` | Optional drop-in replacement for Arch's `libfprint` with `10a5:9924` support (MR !666) |
+| `honor-fmbp-libfprint-10a5-9924` | Optional drop-in replacement for Arch's `libfprint` with `10a5:9924` support (MR !666) |
 
-The interactive `./packaging/arch/install.sh` wraps these recipes (plus external Arch
-recipes for `1c7a:05aa` and `10a5:a920`). For local checkout builds, it passes
-`--skipchecksums` on the locally generated main/EDID tarballs; fingerprint source
-verification and standalone PKGBUILD checks remain unchanged.
+## Install
 
-## Build individual packages locally
+Run `./packaging/arch/install.sh` from the repository root and choose:
 
-With `base-devel` installed, run from the repository root as a regular user:
+- **yay / paru (recommended):** install the selected AUR packages.
+  This includes the matching external fingerprint package when selected. Future
+  upgrades use your AUR helper (`yay -Syu` or `paru -Syu`).
+- **Local build:** build selected packages from the current checkout without
+  waiting for a tag. The local recipes use `pkgver=0` as a
+  placeholder. The installer builds from temporary copies, where `makepkg` derives
+  the actual version from Git; there is no version to bump in this repository.
+  Use a full clone for accurate commit counts and tag lookup. The hardware and
+  EDID recipes read the checkout directly; the installer stages the local
+  fingerprint patch separately. Upstream libfprint checksum and PGP verification
+  remain enabled. This mode also offers the external fingerprint recipes for
+  `1c7a:05aa` and `10a5:a920`.
 
-```bash
-bash packaging/arch/make-sources.sh 1.0.9 packaging/arch/out
-export SRCDEST="$PWD/packaging/arch/out"
-(cd packaging/arch/honor-magicbook-pro-14 && makepkg -si)
-```
-
-- Run the same `makepkg -si` command in `honor-fmbp-edid` or `honor-fmbp-libfprint` as
-  needed (or `makepkg -s` to build without installing).
-- Building `honor-fmbp-libfprint` runs the upstream test suite and may require trusting
-  the upstream PGP signing key (verify the fingerprint against the `PKGBUILD`). If the
-  pinned upstream tag already includes the `10a5:9924` USB reset fix, the build skips
-  the patch and prompts you to update the recipe.
+Building `honor-fmbp-libfprint-10a5-9924` runs the upstream test suite and may require
+importing the upstream PGP key; verify its fingerprint against the PKGBUILD.
 
 ## Release and AUR
 
-Standalone PKGBUILDs download the checksummed tarballs produced by `make-sources.sh`
-(distinct from the Fedora COPR source archive):
+Maintain the three release recipes in their respective AUR repositories. For
+the main and EDID packages, remove `pkgver()` from the local recipe, set
+`pkgver` to the released project version, and add the tag archive to `source`.
+In `package()`, change the working directory to the extracted source tree:
 
-1. Generate deterministic release assets (independent of checkout mtimes and the
-   `packaging/arch/` files):
-   ```bash
-   bash packaging/arch/make-sources.sh <version> packaging/arch/out
-   b2sum packaging/arch/out/*
-   ```
-2. Update `b2sums` in the affected `PKGBUILD`s and refresh `.SRCINFO` with
-   `makepkg --printsrcinfo > .SRCINFO`.
-3. Confirm redistribution rights for firmware-derived assets before publishing, attach
-   the generated assets to the GitHub release, then publish each `PKGBUILD`, `.SRCINFO`,
-   and `.install` file to AUR.
-4. Once a release is published, always bump the version/asset name if any source
-   manifest input changes.
+```bash
+source=("honor-fmbp-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
+```
+
+```bash
+cd "$srcdir/Linux-on-Honor-Magicbook-14-Pro-$pkgver" || return 1
+```
+
+For libfprint, remove the local `pkgver()` function, use the pinned upstream
+libfprint version as `pkgver`, keep its signed upstream source, and replace the local patch
+entry with the patch URL from the project tag. Keep `fpcmoc-10a5-9924.patch`
+as the local filename using `filename::URL` syntax.
+
+In each AUR checkout, run `updpkgsums` from `pacman-contrib` and regenerate
+`.SRCINFO` with `makepkg --printsrcinfo > .SRCINFO`. Include the `.install`
+file where applicable and verify that each package builds independently.
+Confirm redistribution rights for the firmware-derived assets before
+publishing the main and EDID packages. GitHub tags provide all project sources.

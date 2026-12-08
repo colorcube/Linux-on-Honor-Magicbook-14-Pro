@@ -7,24 +7,34 @@
 # https://github.com/colorcube/Linux-on-Honor-Magicbook-14-Pro
 
 pkgname=honor-magicbook-pro-14
-pkgver=1.0.9
+# Local build placeholder; makepkg derives the actual version via pkgver().
+pkgver=0
 pkgrel=1
 pkgdesc="Support for the HONOR MagicBook Pro 14 2025 (FMB-P): corrected DSDT, udev quirks, DKMS drivers and a charge-limit service"
 arch=('x86_64')
 license=('GPL-2.0-or-later' 'GPL-2.0-only' 'CC-BY-4.0' 'LicenseRef-OEM-firmware-derived')
 url="https://github.com/colorcube/Linux-on-Honor-Magicbook-14-Pro"
 depends=('bash' 'coreutils' 'dkms' 'systemd')
+makedepends=('git')
 optdepends=('mkinitcpio: automatically include the selected DSDT in boot images'
             'acpica: build a DSDT from the original firmware table'
             'perl: build a DSDT from the original firmware table'
             'python: build a DSDT from the original firmware table'
             'honor-fmbp-edid: HDR on the internal panel (patched EDID)'
-            'honor-fmbp-libfprint: fingerprint reader 10a5:9924 (replaces the Arch libfprint)')
+            'honor-fmbp-libfprint-10a5-9924: fingerprint reader 10a5:9924 (replaces the Arch libfprint)')
 backup=('etc/default/honor-fmbp-battery')
 install=$pkgname.install
 
-source=("$url/releases/download/v$pkgver/honor-fmbp-$pkgver-arch.tar")
-b2sums=('0cbb384e1de85ee6fcd65ef7fd485979c893d0b05d089f9cab2b16ecfe84b66a5286111734f55c2e96bf973587109d689806b7193ce742cf9aad8f43d4479c81')
+pkgver() {
+    local checkout="${HONOR_FMBP_SOURCE_DIR:-$startdir/../../..}" version revision commit
+    if version=$(git -C "$checkout" describe --tags --long --match 'v[0-9]*' HEAD 2>/dev/null); then
+        printf '%s\n' "${version#v}" | sed -E 's/-([0-9]+)-g([0-9a-f]+)$/.r\1.g\2/'
+    else
+        revision=$(git -C "$checkout" rev-list --count HEAD) || return 1
+        commit=$(git -C "$checkout" rev-parse --short HEAD) || return 1
+        printf 'r%s.g%s\n' "$revision" "$commit"
+    fi
+}
 
 _package_dsdt() {
     # Ship both DSDT variants; the install script selects the matching one.
@@ -57,7 +67,7 @@ _install_dkms_module() {
 }
 
 package() {
-    cd "$srcdir/honor-fmbp-$pkgver"
+    cd "${HONOR_FMBP_SOURCE_DIR:-$startdir/../../..}" || return 1
 
     _package_dsdt
 
