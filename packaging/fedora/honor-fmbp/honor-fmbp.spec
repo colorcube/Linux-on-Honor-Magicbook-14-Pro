@@ -262,6 +262,9 @@ modprobe honor-fmbp-kbdlight >/dev/null 2>&1 || :
 - huawei-wmi: on kernel 7.3, Fuwei Xie's platform_profile series v5: the desktop
   power mode (KDE/GNOME, tuned-ppd) switches Smart Mode / High Performance, Fn+P
   is reported back, also with Secure Boot (mrueg, #57; tested on the FMB-P, #51)
+- DKMS helper: rebuild changed modules for every installed kernel with headers, not
+  only the running one (a newer, not yet booted kernel kept the old build); one
+  initramfs regeneration per module
 - kbdlight: DMI modalias for autoloading (mrueg, #53)
 - dsdt-select: warn when GRUB loads another DSDT that shadows ours (mrueg, #54)
 - diag: DSDT override section, lockdown mode, faster package lookup (mrueg, #55)
