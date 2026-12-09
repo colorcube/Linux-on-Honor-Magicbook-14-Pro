@@ -37,8 +37,10 @@ sudo install -m644 honor-fmbp-kbdlight.conf /etc/modules-load.d/   # no modalias
 
 Tested: Fedora 44, kernel 7.3 (0/50/100 % via Fn+Space and the KDE slider).
 
-## Native Support
-Evernight Vista 45.0 (Jan 1st,2027 release) or later the keyboard backlight driver is already integrated, so there's no need to install the driver.
+## Evernight Vista
+
+From [Evernight Vista](https://copr.fedorainfracloud.org/coprs/evernightvista/evernight-vista) 45.0 on (release planned for
+2027-01-01), its kernel includes this driver, so you don't need to install it there.
 
 Credit: **drphilth** (reverse engineering, driver), from
 [honor-magicbook-pro-14-ubuntu](https://github.com/drphilth/honor-magicbook-pro-14-ubuntu).

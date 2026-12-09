@@ -30,8 +30,10 @@ patch huawei-wmi.c < fmbp-keymap.patch
 
 Battery thresholds need **no** driver change; see [`../battery/`](../battery/).
 
-## Native Support
-Evernight Vista 45.0 (Jan 1st,2027 release) or later the wmi driver with FMB-P hotkeys is already integrated, so there's no need to install the driver.
+## Evernight Vista
+
+From [Evernight Vista](https://copr.fedorainfracloud.org/coprs/evernightvista/evernight-vista) 45.0 on (release planned for
+2027-01-01), its kernel includes the huawei-wmi driver with the FMB-P hotkeys, so you don't need to install it there.
 
 ## Install
 

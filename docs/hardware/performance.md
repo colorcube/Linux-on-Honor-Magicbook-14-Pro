@@ -64,7 +64,12 @@ Measured on a global FMB-P (Core Ultra 9 285H, BIOS 1.13, Fedora 45), full load 
 - **thermald:** yhshzh's `imok` keep-alive handling (answering the firmware's
   `INT3400` `THERMAL_EVENT_KEEP_ALIVE`) was accepted into the `thermald_next_reorg`
   branch ([intel/thermal_daemon#627](https://github.com/intel/thermal_daemon/pull/627))
-  and will be in a future release. The PL2 AP Policy is still open. Help is welcome.
+  and will be in a future release. His dynamic-IDSP sub-policies for PL2 and ITMT,
+  including restoring PL2 on exit, were merged into `master` as well
+  ([intel/thermal_daemon#641](https://github.com/intel/thermal_daemon/pull/641)). Once a
+  thermald release contains both, thermald handles `imok`, PL1/PL2 and ITMT itself, and
+  `honor-fmbp-perf` is only needed for Fn+P (EC mode switching) until the huawei-wmi
+  `platform_profile` series lands.
 
 Credit: **yhshzh** (full analysis, measurements, honor-fmbp-perf), **Fuwei Xie** (kernel series), **tsukasagenesis**
 (power-profiles-daemon notes).

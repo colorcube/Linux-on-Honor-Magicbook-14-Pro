@@ -8,7 +8,7 @@
 %global wmi_ver      7.3.1
 
 Name:           honor-fmbp
-Version:        1.0.8
+Version:        1.0.9
 Release:        1%{?dist}
 Summary:        Linux support for the HONOR MagicBook Pro 14 2025 (FMB-P)
 License:        GPL-2.0-or-later AND GPL-2.0-only AND CC-BY-4.0 AND LicenseRef-OEM-firmware-derived
@@ -261,6 +261,13 @@ modprobe honor-fmbp-kbdlight >/dev/null 2>&1 || :
 %{_usrsrc}/huawei-wmi-fmbp-%{wmi_ver}/
 
 %changelog
+* Wed Dec 09 2026 René Fritz <13253123+colorcube@users.noreply.github.com> - 1.0.9-1
+- hwmon: no more ±256 RPM spikes from combining two different fan readings
+  (mrueg, #48)
+- dsdt-select: --mkinitcpio mode for the Arch package, stricter option handling
+  (sujoshua, #43)
+- diag: reports whether the HDR EDID override is active (sujoshua, #43)
+
 * Tue Nov 24 2026 René Fritz <13253123+colorcube@users.noreply.github.com> - 1.0.8-1
 - udev: run the touchscreen rules on the eventN node only (no more errors in the
   journal on every add/remove)
