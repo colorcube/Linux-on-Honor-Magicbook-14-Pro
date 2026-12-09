@@ -56,11 +56,22 @@ Measured on a global FMB-P (Core Ultra 9 285H, BIOS 1.13, Fedora 45), full load 
 | daemon, Smart Mode | 80.0 W | 65 / 80 W |
 | daemon, High Performance | 92.7 W | 75 / 115 W |
 
+With `huawei-wmi-fmbp-dkms` 1.1.0 (kernel 7.3, `platform_profile`) the desktop's power
+mode and Fn+P switch the EC mode, and `honor-fmbp-perf` (0.1.3 + the parser patch from
+yhshzh/honor-fmbp-perf#5) adds PL2 and the keep-alive: 59.8 W balanced, 89.6 W
+performance via the KDE applet, 91.2 W after Fn+P (PL1 75 W / PL2 115 W), measured
+after a reboot on Fedora 45 / 7.3.8.
+
 **Upstream:**
 - **Kernel:** Fuwei Xie's RFC v2 series adds `platform_profile` (`\GTUB`/`\STUB`, events
   `0x2a0`/`0x2a1`/`0x2a6`) to huawei-wmi
   ([cover letter](https://lore.kernel.org/r/69C3BBDEF214121E+20261118161311.17252-1-12313607@mail.sustech.edu.cn)).
-  It is under review by Ilpo Järvinen, and yhshzh tested it on an FMB-P.
+  It is under review by Ilpo Järvinen, and yhshzh tested it on an FMB-P. v5 of the
+  series is included in `huawei-wmi-fmbp-dkms` for kernel 7.3
+  ([fixes/huawei-wmi-dkms](../../fixes/huawei-wmi-dkms/#performance-mode-platform_profile-73-source-only)),
+  so the desktop's power mode switches Smart Mode / High Performance there, also with
+  Secure Boot. Tested on the FMB-P with tuned-ppd and KDE (#51, below). The 50 W clamp
+  still needs the keep-alive below.
 - **thermald:** yhshzh's `imok` keep-alive handling (answering the firmware's
   `INT3400` `THERMAL_EVENT_KEEP_ALIVE`) was accepted into the `thermald_next_reorg`
   branch ([intel/thermal_daemon#627](https://github.com/intel/thermal_daemon/pull/627))
@@ -71,5 +82,5 @@ Measured on a global FMB-P (Core Ultra 9 285H, BIOS 1.13, Fedora 45), full load 
   `honor-fmbp-perf` is only needed for Fn+P (EC mode switching) until the huawei-wmi
   `platform_profile` series lands.
 
-Credit: **yhshzh** (full analysis, measurements, honor-fmbp-perf), **Fuwei Xie** (kernel series), **tsukasagenesis**
-(power-profiles-daemon notes).
+Credit: **yhshzh** (full analysis, measurements, honor-fmbp-perf), **Fuwei Xie** (kernel series), **mrueg**
+(series in the DKMS module, perf packaging), **tsukasagenesis** (power-profiles-daemon notes).

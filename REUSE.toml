@@ -6,6 +6,12 @@ precedence = "aggregate"
 SPDX-FileCopyrightText = "2025-2026 René Fritz and the Linux-on-Honor-Magicbook-14-Pro contributors (see CONTRIBUTORS.md)"
 SPDX-License-Identifier = "GPL-2.0-or-later"
 [[annotations]]
+path = ["packaging/fedora/honor-fmbp-perf/*.patch"]
+precedence = "aggregate"
+SPDX-FileCopyrightText = ["2026 yhshzh", "2026 Manuel Rüger"]
+SPDX-License-Identifier = "GPL-2.0-or-later"
+
+[[annotations]]
 path = ["**/*.md", "docs/**", ".github/**"]
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2025-2026 René Fritz and the Linux-on-Honor-Magicbook-14-Pro contributors (see CONTRIBUTORS.md)"
@@ -24,8 +30,8 @@ SPDX-FileCopyrightText = ["The libfprint contributors", "2026 codethinki", "2026
 SPDX-License-Identifier = "LGPL-2.1-or-later"
 
 [[annotations]]
-path = ["fixes/huawei-wmi-dkms/huawei-wmi.c", "fixes/huawei-wmi-dkms/fmbp-keymap.patch"]
+path = ["fixes/huawei-wmi-dkms/huawei-wmi-*.c", "fixes/huawei-wmi-dkms/fmbp-keymap.patch", "fixes/huawei-wmi-dkms/platform-profile-v5/*.patch"]
 precedence = "aggregate"
-SPDX-FileCopyrightText = ["Ayman Bagabas and the Linux kernel contributors", "2024 egormanga", "2026 tsukasagenesis"]
+SPDX-FileCopyrightText = ["Ayman Bagabas and the Linux kernel contributors", "2024 egormanga", "2026 tsukasagenesis", "2026 Fuwei Xie", "2026 Eren Özen"]
 SPDX-License-Identifier = "GPL-2.0-only"
 

@@ -1,12 +1,13 @@
 #!/bin/bash
 # SPDX-License-Identifier: GPL-2.0-or-later
 # SPDX-FileCopyrightText: 2026 René Fritz and the Linux-on-Honor-Magicbook-14-Pro contributors
+# SPDX-FileCopyrightText: 2026 Manuel Rüger (mrueg) — Debian/Ubuntu checks, drphilth/honor-magicbook-pro-14-ubuntu#12
 #
 # honor-fmbp-diag — read-only status report for the HONOR MagicBook Pro 14 (FMB-P).
 #
 # Prints machine/firmware/kernel facts and the state of every known fix as
 # Markdown, ready to paste into a GitHub issue. Changes nothing on the system.
-# Run as root (sudo) for the complete picture (DSDT SKU, kernel log, EC state);
+# Run as root (sudo) for the complete picture (DSDT SKU, kernel log, initramfs contents);
 # without root the root-only checks are reported as "n/a (needs root)".
 #
 #   tools/honor-fmbp-diag            # print report
@@ -22,6 +23,11 @@ r()    { cat "$1" 2>/dev/null || echo "?"; }
 have() { command -v "$1" >/dev/null 2>&1; }
 row()  { printf '| %s | %s |\n' "$1" "$2"; }
 needroot() { echo "n/a (needs root)"; }
+names() {  # basenames of the existing paths matching a glob, space-separated
+    local f out=""
+    for f in $1; do [[ -e $f ]] && out+="${f##*/} "; done
+    echo "$out"
+}
 klog() {  # kernel log of the current boot
     if have journalctl; then journalctl -k -b --no-pager -q 2>/dev/null
     else dmesg 2>/dev/null; fi
@@ -51,9 +57,54 @@ dsdt_info() {
 secure_boot() {
     if have mokutil; then mokutil --sb-state 2>/dev/null | head -1
     else
-        local v; v=$(ls /sys/firmware/efi/efivars/SecureBoot-* 2>/dev/null | head -1)
-        [[ -n $v ]] && { [[ $(od -An -tu1 -j4 -N1 "$v" | tr -d ' ') = 1 ]] && echo enabled || echo disabled; } || echo "?"
+        local v; v=$(compgen -G '/sys/firmware/efi/efivars/SecureBoot-*' | head -1)
+        if [[ -n $v ]]; then
+            [[ $(od -An -tu1 -j4 -N1 "$v" | tr -d ' ') = 1 ]] && echo enabled || echo disabled
+        else echo "?"; fi
     fi
+}
+
+lockdown() { sed -n 's/.*\[\(.*\)\].*/\1/p' /sys/kernel/security/lockdown 2>/dev/null | grep . || echo "?"; }
+
+SEL=/usr/lib/honor-fmbp/acpi/dsdt.aml
+[[ -e $SEL ]] || SEL=/usr/lib/initcpio/acpi_override/dsdt-prebuilt.aml   # Arch (--mkinitcpio)
+dsdt_selected() {  # honor-fmbp-dsdt-select's choice (a copy of one of the shipped tables)
+    local f
+    [[ -e $SEL ]] || { echo none; return; }
+    for f in /usr/share/honor-fmbp/dsdt/dsdt.*.aml; do
+        cmp -s "$f" "$SEL" && { f=${f##*/dsdt.}; echo "${f%.aml}"; return; }
+    done
+    echo "\`$SEL\` (not a shipped table)"
+}
+
+initrd_dsdt() {  # is kernel/firmware/acpi/dsdt.aml in the running kernel's initramfs?
+    local img out
+    for img in /boot/initrd.img-"$(uname -r)" /boot/initramfs-"$(uname -r)".img; do [[ -e $img ]] && break; done
+    [[ -e $img ]] || { echo "? (initramfs not found)"; return; }
+    [[ -r $img ]] || { needroot; return; }
+    if have lsinitramfs; then out=$(timeout 60 lsinitramfs "$img" 2>/dev/null)
+    elif have lsinitrd; then out=$(timeout 60 lsinitrd "$img" 2>/dev/null)
+    else echo "? (no lsinitramfs/lsinitrd)"; return; fi
+    grep -q 'kernel/firmware/acpi/dsdt\.aml' <<<"$out" && echo yes || echo no
+}
+
+initramfs_generator() {
+    if have dracut && have mkinitramfs; then echo "dracut + initramfs-tools installed"
+    elif have dracut; then echo dracut
+    elif have mkinitcpio; then echo mkinitcpio
+    elif have mkinitramfs; then echo initramfs-tools
+    else echo "?"; fi
+}
+
+grub_override() {  # a GRUB-loaded DSDT shadows the initramfs one if its OEM rev is higher
+    # same paths and patterns as honor-fmbp-dsdt-select's warning
+    local hits=""
+    grep -sq -E '^[[:space:]]*acpi[[:space:]]' /etc/grub.d/*_custom /boot/grub/custom.cfg /boot/grub2/custom.cfg \
+        && hits+="acpi line in a GRUB custom config; "
+    grep -sq -E "^[[:space:]]*GRUB_EARLY_INITRD_LINUX_CUSTOM=[\"']?[^\"'[:space:]]" /etc/default/grub /etc/default/grub.d/*.cfg \
+        && hits+="GRUB_EARLY_INITRD_LINUX_CUSTOM set; "
+    [[ -e /boot/dsdt.aml ]] && hits+="/boot/dsdt.aml exists; "
+    echo "${hits:-none}"
 }
 
 input_dev() { # name -> "present (inhibited=X)" / "absent"
@@ -69,10 +120,13 @@ input_dev() { # name -> "present (inhibited=X)" / "absent"
 
 mod() { lsmod 2>/dev/null | awk -v m="$1" '$1==m{print "loaded"; f=1} END{if(!f) print "not loaded"}'; }
 
-pkgver() {
-    if have rpm; then rpm -q "$1" 2>/dev/null | grep -v "not installed" | head -1
-    elif have dpkg-query; then dpkg-query -W -f '${Package} ${Version}\n' "$1" 2>/dev/null
-    elif have pacman; then pacman -Q "$1" 2>/dev/null
+pkgvers() { # "name version" for each installed package of "$@", one package-manager call
+    if have dpkg-query && dpkg-query -W dpkg >/dev/null 2>&1; then
+        # installed only (dpkg also knows removed and config-files packages)
+        dpkg-query -W -f '${db:Status-Abbrev} ${Package} ${Version}\n' "$@" 2>/dev/null \
+            | awk '$1 ~ /^[ih]i/ {print $2, $3}'
+    elif have rpm; then rpm -q --qf '%{NAME} %{VERSION}-%{RELEASE}\n' "$@" 2>/dev/null | grep -v ' is not installed$'
+    elif have pacman; then pacman -Q "$@" 2>/dev/null
     fi
 }
 
@@ -112,11 +166,22 @@ row CPU "$(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2- | sed 's/^ *//')"
 row RAM "$(awk '/MemTotal/ {printf "%.0f GiB", $2/1048576}' /proc/meminfo)"
 row Distro "$(. /etc/os-release 2>/dev/null; echo "${PRETTY_NAME:-?}")"
 row Kernel "$(uname -r)"
-row Cmdline "\`$(sed -E 's/(root|rd\.luks\.uuid|resume|cryptdevice)=[^ ]*/\1=…/g' /proc/cmdline)\`"
-row "Secure Boot" "$(secure_boot)"
+row Cmdline "\`$(sed -E 's/(root|rd\.luks\.[a-z]+|luks\.[a-z]+|resume|cryptdevice|cryptroot)=[^ ]*/\1=…/g; s/(PART)?UUID=[^ ]*/\1UUID=…/g' /proc/cmdline)\`"
+row "Secure Boot / lockdown" "$(secure_boot) / $(lockdown)"
 row DSDT "$(dsdt_info)"
 row "DSDT table upgrade" "$(grep -m1 -o 'Table Upgrade: override.*' <<<"$KLOG" || echo 'none logged (GRUB acpi or no override)')"
 row "ACPI errors (boot)" "$(grep -c -E 'ACPI (BIOS )?Error|AE_NOT_FOUND|AE_ALREADY_EXISTS' <<<"$KLOG")"
+
+echo
+echo "### DSDT override (honor-fmbp-dsdt)"
+echo
+echo "| Item | State |"
+echo "|---|---|"
+row "Selected variant" "$(dsdt_selected)"
+row "dsdt-force" "$( [[ -e /etc/honor-fmbp/dsdt-force ]] && echo "\`$(tr -d '[:space:]' </etc/honor-fmbp/dsdt-force)\`" || echo "not set")"
+row "initramfs generator" "$(initramfs_generator)"
+row "DSDT in current initramfs" "$(initrd_dsdt)"
+row "GRUB-loaded DSDT" "$(grub_override)"
 
 echo
 echo "### Devices"
@@ -127,14 +192,14 @@ row "Touchpad GXT7863" "$(input_dev 'GXT7863:00 27C6:01E0 Touchpad')"
 row "Touchpad ghost (UNKNOWN)" "$(input_dev 'GXT7863:00 27C6:01E0 UNKNOWN')"
 row "Touchscreen FTSC1000" "$(input_dev 'FTSC1000:00 2808:5662')"
 row "Touchscreen ghost (UNKNOWN)" "$(input_dev 'FTSC1000:00 2808:5662 UNKNOWN')"
-row "i2c_hid_acpi bound" "$(ls /sys/bus/i2c/drivers/i2c_hid_acpi/ 2>/dev/null | grep -E '^i2c-' | tr '\n' ' ')"
+row "i2c_hid_acpi bound" "$(names '/sys/bus/i2c/drivers/i2c_hid_acpi/i2c-*')"
 fp=$(lsusb 2>/dev/null | grep -o -i -E 'ID (10a5|1c7a):[0-9a-f]{4}.*' | head -1)
 row "Fingerprint sensor" "${fp:-none found}"
-row "NVMe" "$(ls /sys/class/nvme 2>/dev/null | tr '\n' ' ')"
-row "Wi-Fi" "$(ls /sys/class/net 2>/dev/null | grep -E '^wl' | tr '\n' ' ' || true)"
+row "NVMe" "$(names '/sys/class/nvme/*')"
+row "Wi-Fi" "$(names '/sys/class/net/wl*')"
 row "Unknown-key msgs (boot)" "$(grep -c 'Unknown key pressed' <<<"$KLOG")"
-row "Backlight" "$(ls /sys/class/backlight 2>/dev/null | tr '\n' ' ')"
-row "kbd backlight LED" "$(ls /sys/class/leds 2>/dev/null | grep -i kbd | tr '\n' ' ' || true)"
+row "Backlight" "$(names '/sys/class/backlight/*')"
+row "kbd backlight LED" "$(names '/sys/class/leds/*kbd*')"
 row "Fan hwmon" "$(for h in /sys/class/hwmon/hwmon*; do [[ -e $h/fan1_input ]] && echo "$(r "$h/name"): $(r "$h/fan1_input")/$(r "$h/fan2_input") RPM"; done)"
 
 echo
@@ -147,6 +212,7 @@ row "Status / capacity" "$(r $B/status) / $(r $B/capacity)%"
 row "AC online" "$(r /sys/class/power_supply/ADP1/online)"
 row "Thresholds (BAT0 start/end)" "$(r $B/charge_control_start_threshold) / $(r $B/charge_control_end_threshold)"
 row "huawei-wmi thresholds" "$(r /sys/devices/platform/huawei-wmi/charge_control_thresholds)"
+row "configured (/etc/default/honor-fmbp-battery)" "$(sed -n 's/^BATTERY_THRESHOLD=//p' /etc/default/honor-fmbp-battery 2>/dev/null | tr -d '"' | tail -1)"
 
 echo
 echo "### Drivers & fixes"
@@ -158,13 +224,19 @@ for m in huawei_wmi honor_fmbp_hwmon honor_fmbp_kbdlight acpi_call hid_multitouc
 done
 if have dkms; then row "dkms" "$(dkms status 2>/dev/null | tr '\n' ';')"; fi
 report_panel_edid
-for p in libfprint fprintd thermald power-profiles-daemon tuned-ppd; do
-    v=$(pkgver $p); [[ -n $v ]] && row "pkg $p" "$v"
-done
+# honor-fmbp-config and honor-fmbp-archive-keyring: left over from drphilth's 1.0.x packages
+while read -r n v; do row "pkg $n" "$n $v"; done < <(pkgvers \
+    honor-magicbook-pro-14 honor-fmbp-dsdt honor-fmbp-udev honor-fmbp-battery honor-fmbp-tools \
+    honor-fmbp-hwmon-dkms honor-fmbp-kbdlight-dkms huawei-wmi-fmbp-dkms honor-fmbp-perf \
+    honor-fmbp-config honor-fmbp-archive-keyring honor-fmbp-libfprint-sdcp \
+    libfprint libfprint-2-2 fprintd firmware-sof-signed thermald power-profiles-daemon tuned-ppd \
+    dracut initramfs-tools)
 for f in /etc/udev/rules.d/*honor* /etc/udev/rules.d/*touchpad* /etc/udev/rules.d/*gxt* \
          /etc/udev/hwdb.d/*honor* /etc/udev/hwdb.d/*huawei* /etc/udev/hwdb.d/*gxt* \
          /usr/lib/udev/rules.d/*honor* /usr/lib/udev/hwdb.d/*honor* \
          /etc/dracut.conf.d/*honor* /etc/dracut.conf.d/*acpi* /usr/lib/dracut/dracut.conf.d/*honor* \
+         /usr/share/initramfs-tools/hooks/honor-fmbp-dsdt /etc/initramfs-tools/hooks/honor-fmbp-dsdt \
+         /usr/lib/modules-load.d/*honor* /etc/modules-load.d/*honor* /etc/apt/sources.list.d/*honor-fmbp* \
          /etc/initcpio/post/*honor* /etc/initcpio/post/*acpi* /etc/initcpio/install/*honor* \
          /usr/lib/honor-fmbp/acpi/dsdt.aml /usr/lib/initcpio/acpi_override/dsdt-prebuilt.aml \
          /etc/initcpio/acpi_override/honor-fmbp*.aml \

@@ -25,8 +25,12 @@ meaningless PS/2 scancodes `e078` and `f8` with some Fn keys.
 [`fixes/udev/61-honor-fmbp-keyboard.hwdb`](../../fixes/udev/61-honor-fmbp-keyboard.hwdb)
 silences them.
 
-Desktops have no default action for `KEY_CAMERA_ACCESS_TOGGLE` (F8), `KEY_PROG1`
-(Fn+P) or `KEY_REFRESH_RATE_TOGGLE` (Fn+R). Bind them yourself if you want an action.
+Desktops have no default action for `KEY_CAMERA_ACCESS_TOGGLE` (F8) or
+`KEY_REFRESH_RATE_TOGGLE` (Fn+R). Bind them yourself if you want an action. Fn+P
+switches the EC between Smart Mode and High Performance by itself; on kernel 7.3 with
+`huawei-wmi-fmbp-dkms` ≥ 1.1.0 it is reported as a `platform_profile` change, so the
+desktop's power mode follows ([performance](performance.md)). Without that it arrives
+as `KEY_PROG1`.
 
 ## Keyboard backlight (#38)
 

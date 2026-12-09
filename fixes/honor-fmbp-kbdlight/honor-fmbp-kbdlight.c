@@ -157,6 +157,7 @@ static const struct dmi_system_id honor_fmbp[] = {
 	} },
 	{ }
 };
+MODULE_DEVICE_TABLE(dmi, honor_fmbp);   /* DMI modalias: udev autoloads on the FMB-P only */
 
 static int __init kbdlight_init(void)
 {

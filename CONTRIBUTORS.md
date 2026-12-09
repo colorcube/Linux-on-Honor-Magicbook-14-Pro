@@ -26,7 +26,7 @@ away.
 | Who | What |
 |---|---|
 | [@Cryolitia](https://github.com/Cryolitia) (deepin / AOSC OS) | atkbd keyboard quirk (6.19) and ACPICA NULL-deref fix (6.19 / 6.18.3), #1 #11 |
-| Fuwei Xie | huawei-wmi `platform_profile` series for `\GTUB`/`\STUB` (RFC v2, platform-driver-x86) |
+| Fuwei Xie | huawei-wmi `platform_profile` series for `\GTUB`/`\STUB` (RFC v2 … v5, platform-driver-x86), shipped in `fixes/huawei-wmi-dkms` |
 | Zeno-sole (lichenggang, UnionTech) | libfprint MR !611, FPC `10a5:9924` id |
 | [@aymanbagabas](https://github.com/aymanbagabas) (Ayman Bagabas) | the `huawei-wmi` driver |
 | sermart1234, mpi3d, larax2do | `\SBCM` decode and smart-charging notes in [Huawei-WMI#55](https://github.com/aymanbagabas/Huawei-WMI/issues/55) |
@@ -52,7 +52,7 @@ away.
 | [@westi77](https://github.com/westi77) (Bulat) | EgisTec `1c7a:05aa` fingerprint guide |
 | [@DoMaLo](https://github.com/DoMaLo) (Dmitriy Gushchin) | EgisTec `1c7a:05aa` fingerprint script |
 | [@feraxhp](https://github.com/feraxhp) | FPC `10a5:a920` fingerprint fork |
-| [@mrueg](https://github.com/mrueg) (Manuel Rüger) | libfprint upstream tracking, BIOS 1.16/1.17/1.18 binary analysis (1.17 fixes NFC0) (#22), DSDT variant selection rules (drphilth#7), udev/battery fixes, consistent fan reads in honor-fmbp-hwmon (#48) |
+| [@mrueg](https://github.com/mrueg) (Manuel Rüger) | libfprint upstream tracking, BIOS 1.16/1.17/1.18 binary analysis (1.17 fixes NFC0) (#22), DSDT variant selection rules (drphilth#7), udev/battery fixes, consistent fan reads in honor-fmbp-hwmon (#48), huawei-wmi `platform_profile` per kernel series, perf 0.1.3, kbdlight autoload, GRUB-shadow warning, diag (#53–#57) |
 | [@BargainSir](https://github.com/BargainSir) | factory colour calibration data (#19) |
 | [@domakira](https://github.com/domakira) (Akhil Domichen) | BIOS 1.16 (#18, #22) |
 | [@mikoff](https://github.com/mikoff) | BIOS 20260509 (#22) |

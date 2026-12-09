@@ -5,16 +5,19 @@
 # honor-fmbp-dkms install|remove <dkms-name> <dkms-version>
 # Called from the %post/%preun scriptlets of the honor-fmbp *-dkms packages.
 #
-# Fedora's DKMS rebuilds ALL initramfs images after every module install
+# Fedora's DKMS rebuilds ALL initramfs images after every `dkms install`
 # (post_transaction in /etc/dkms/framework.conf), which takes minutes. So we only
-# (re)install when the module isn't built for the running kernel yet or when its
-# sources changed since the last install (sha256 recorded per module).
+# rebuild for the kernels whose build is missing or older than the current sources
+# (sha256 of the sources recorded per module AND kernel), and install them in one
+# `dkms install` call, so the initramfs images are regenerated once per module.
+#
+# Per kernel, because the DKMS version of a module often stays the same while its
+# sources change: DKMS then keeps the old build for every kernel we don't rebuild,
+# e.g. a newer kernel that is installed but not booted yet (before 1.1.0 only the
+# running kernel was rebuilt).
 
 STATE=/var/lib/honor-fmbp/dkms
-# v2: 1.0.4/1.0.5 recorded checksums without really rebuilding (dkms install --force
-# reuses an existing build), so their *.sha256 files are ignored and every module is
-# rebuilt once.
-SUMEXT=src2.sha256
+SUMEXT=src3.sha256
 action=$1 name=$2 ver=$3
 [ -n "$name" ] && [ -n "$ver" ] || { echo "usage: $0 install|remove NAME VERSION" >&2; exit 2; }
 src=/usr/src/$name-$ver
@@ -27,35 +30,62 @@ case $action in
 install)
     [ -d "$src" ] || { log "$src missing"; exit 0; }
     mkdir -p "$STATE"
+    # older schemes (one checksum for the running kernel only) are not trustworthy
+    rm -f "$STATE/$name.sha256" "$STATE/$name.src2.sha256"
     sum=$(find "$src" -type f | LC_ALL=C sort | xargs cat | sha256sum | cut -d' ' -f1)
-    kver=$(uname -r)
-    rm -f "$STATE/$name.sha256"   # pre-1.0.6 checksum, not trustworthy
-    if [ "$(cat "$STATE/$name.$SUMEXT" 2>/dev/null)" = "$sum" ] &&
-       dkms status -m "$name" -v "$ver" -k "$kver" 2>/dev/null | grep -q installed; then
-        log "$name/$ver unchanged and installed for $kver — not rebuilt"
+    running=$(uname -r)
+
+    todo=""
+    for d in /lib/modules/*/; do
+        k=$(basename "$d")
+        if [ ! -e "$d/build" ]; then
+            [ -d "$d/kernel" ] && log "no kernel-devel for $k — $name not (re)built there"
+            continue
+        fi
+        if [ "$(cat "$STATE/$name.$k.$SUMEXT" 2>/dev/null)" = "$sum" ] &&
+           dkms status -m "$name" -v "$ver" -k "$k" 2>/dev/null | grep -q installed; then
+            continue
+        fi
+        todo="$todo $k"
+    done
+    if [ -z "$todo" ]; then
+        log "$name/$ver unchanged and installed for all kernels — not rebuilt"
         exit 0
     fi
-    n=$(ls -d /lib/modules/*/ 2>/dev/null | wc -l)
-    tty_note "building kernel module $name (DKMS); Fedora's DKMS then rebuilds the initramfs for $n kernel(s). This can take 1-2 minutes, please wait..."
+
+    tty_note "building kernel module $name (DKMS) for:$todo; Fedora's DKMS then rebuilds the initramfs images. This can take a few minutes, please wait..."
     dkms add -m "$name" -v "$ver" -q >/dev/null 2>&1 || :
-    # build --force really recompiles; install --force alone reuses an existing build
-    if dkms build -m "$name" -v "$ver" -k "$kver" -q --force &&
-       dkms install -m "$name" -v "$ver" -k "$kver" -q --force; then
-        echo "$sum" > "$STATE/$name.$SUMEXT"
-        # replace an already loaded (old) module
-        mod=$(sed -n 's/^BUILT_MODULE_NAME\[0\]="\(.*\)"/\1/p' "$src/dkms.conf" | tr - _)
-        if [ -n "$mod" ] && grep -q "^$mod " /proc/modules; then
-            modprobe -r "$mod" 2>/dev/null && modprobe "$mod" 2>/dev/null &&
-                log "reloaded $mod" || log "could not reload $mod — it is used after the next reboot"
+    # build --force really recompiles (install --force alone reuses an existing build);
+    # one kernel at a time, so a failing one doesn't stop the others
+    built="" kargs=""
+    for k in $todo; do
+        if dkms build -m "$name" -v "$ver" -k "$k" -q --force; then
+            built="$built $k"; kargs="$kargs -k $k"
+        else
+            log "DKMS build of $name/$ver for $k failed — is kernel-devel for $k installed?"
         fi
+    done
+    [ -n "$built" ] || exit 0
+    # shellcheck disable=SC2086  # one -k per kernel
+    if dkms install -m "$name" -v "$ver" $kargs -q --force; then
+        for k in $built; do echo "$sum" > "$STATE/$name.$k.$SUMEXT"; done
+        log "$name/$ver built and installed for:$built"
+        # replace an already loaded (old) module of the running kernel
+        case " $built " in *" $running "*)
+            mod=$(sed -n 's/^BUILT_MODULE_NAME\[0\]="\(.*\)"/\1/p' "$src/dkms.conf" | tr - _)
+            if [ -n "$mod" ] && grep -q "^$mod " /proc/modules; then
+                modprobe -r "$mod" 2>/dev/null && modprobe "$mod" 2>/dev/null &&
+                    log "reloaded $mod" || log "could not reload $mod — it is used after the next reboot"
+            fi ;;
+        esac
     else
-        log "DKMS build of $name/$ver failed — is kernel-devel for $kver installed?"
+        log "DKMS install of $name/$ver failed"
     fi
     ;;
 remove)
     tty_note "removing kernel module $name (DKMS), this can take a minute..."
     dkms remove -m "$name" -v "$ver" -q --all >/dev/null 2>&1 || :
-    rm -f "$STATE/$name.sha256" "$STATE/$name.$SUMEXT"
+    rm -f "$STATE/$name.sha256" "$STATE/$name".*.sha256
     ;;
 *)
     echo "usage: $0 install|remove NAME VERSION" >&2; exit 2 ;;

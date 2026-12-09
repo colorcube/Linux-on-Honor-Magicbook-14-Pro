@@ -62,8 +62,10 @@ sku_of() {
 live_is_override() {
     case "$1" in *"54 44 5f 50"*) return 0 ;; esac
     case "$1" in *"4e 46 43 30"*) ;; *) return 0 ;; esac
-    { journalctl -k -b -q 2>/dev/null || dmesg 2>/dev/null; } | grep -q 'Table Upgrade: override \[DSDT' && return 0
-    return 1
+    # The journal keeps the whole boot (the dmesg ring buffer may have wrapped), but can be
+    # empty or absent, e.g. in an installer chroot: then dmesg.
+    journalctl -k -b -q 2>/dev/null | grep -q 'Table Upgrade: override \[DSDT' ||
+        dmesg 2>/dev/null | grep -q 'Table Upgrade: override \[DSDT'
 }
 
 read_dmi() { cat "/sys/class/dmi/id/$1" 2>/dev/null || true; }
@@ -146,7 +148,38 @@ else
     fi
 fi
 
+# A DSDT loaded by GRUB (its `acpi` command, or a custom early initrd via
+# GRUB_EARLY_INITRD_LINUX_CUSTOM, the usual hand-rolled workaround) is what our initrd
+# override is compared against, and the kernel only applies an override with a HIGHER OEM
+# revision: denis-bb's table carries 0x0b, ours 0x03, so ours would be silently ignored.
+# Warn; editing the admin's GRUB config is left to them. (mrueg, drphilth#7)
+# Keep the GRUB paths and patterns in sync with grub_override() in honor-fmbp-diag.
+rev_of() { od -An -tu4 -j24 -N4 "$1" 2>/dev/null | tr -d ' '; }
 if [ -n "$sku" ]; then
+    grub_hits=""
+    for f in /etc/grub.d/*_custom /boot/grub/custom.cfg /boot/grub2/custom.cfg; do
+        [ -f "$f" ] && grep -Eq '^[[:space:]]*acpi[[:space:]]' "$f" && grub_hits="$grub_hits $f"
+    done
+    for f in /etc/default/grub /etc/default/grub.d/*.cfg; do
+        [ -f "$f" ] && grep -Eq "^[[:space:]]*GRUB_EARLY_INITRD_LINUX_CUSTOM=[\"']?[^\"'[:space:]]" "$f" \
+            && grub_hits="$grub_hits $f"
+    done
+    ours_rev=$(rev_of "$SHARE/dsdt.$sku.aml"); live_rev=$(rev_of "$TABLE")
+    shadowed=0
+    if [ -n "$HEX" ] && [ -n "$ours_rev" ] && [ -n "$live_rev" ] \
+       && [ "$live_rev" -ge "$ours_rev" ] && live_is_override "$HEX"; then
+        # a foreign override at >= our revision; ours (with TD_P) at the same one is fine
+        case "$HEX" in *"54 44 5f 50"*) [ "$live_rev" -eq "$ours_rev" ] || shadowed=1 ;; *) shadowed=1 ;; esac
+    fi
+    if [ "$shadowed" = 1 ] || [ -n "$grub_hits" ]; then
+        warn "another DSDT override is loaded before this package's (OEM revision live: ${live_rev:-?},"
+        warn "ours: ${ours_rev:-?}). The kernel applies ours only if its revision is higher, so"
+        warn "the corrected table (incl. the touchscreen fix) may be IGNORED."
+        [ -n "$grub_hits" ] && warn "GRUB loads a table via:$grub_hits"
+        warn "Remove that GRUB 'acpi' line / GRUB_EARLY_INITRD_LINUX_CUSTOM entry, regenerate the"
+        warn "GRUB config (update-grub or grub2-mkconfig) and reboot."
+    fi
+
     mkdir -p "$ACPIDIR"
     if [ "$FORCEINIT" != 1 ] && cmp -s "$SHARE/dsdt.$sku.aml" "$SEL"; then
         log "the $sku DSDT is already selected and unchanged — initramfs not rebuilt"
