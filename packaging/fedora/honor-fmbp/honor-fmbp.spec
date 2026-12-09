@@ -152,11 +152,8 @@ install -Dm644 fixes/honor-fmbp-kbdlight/honor-fmbp-kbdlight.conf %{buildroot}%{
 
 # --------------------------------------------------------------------------
 %post dsdt
+# also warns when GRUB loads another DSDT that would shadow ours
 %{_sbindir}/honor-fmbp-dsdt-select || :
-if grep -qsE '^[[:space:]]*acpi[[:space:]]+.*\.aml' /etc/grub.d/40_custom /boot/grub2/custom.cfg; then
-    echo "honor-fmbp-dsdt: WARNING: a GRUB 'acpi ... .aml' line loads another DSDT and overrides this one." >&2
-    echo "honor-fmbp-dsdt: remove it from /etc/grub.d/40_custom (or custom.cfg) and run grub2-mkconfig." >&2
-fi
 
 %postun dsdt
 if [ "$1" -eq 0 ]; then
