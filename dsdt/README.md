@@ -40,6 +40,8 @@ hardware-tested table (verified 2026-11-23, see [docs/testing.md](../docs/testin
 injects the touchscreen power resource. It always sets the OEM revision to the
 firmware's revision + 1.
 
+Evernight Vista 44.x or later the patched DSDT has already been integrated. But only applies to the China version.
+
 The script detects the BIOS SKU (global/Chinese) from the GNVS address. It aborts if a
 future BIOS changes the patched code. When the input is global, it also derives the
 Chinese table. That table is byte-identical to one built straight from denis-bb's
