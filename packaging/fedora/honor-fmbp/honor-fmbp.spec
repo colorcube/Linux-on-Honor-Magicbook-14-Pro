@@ -8,7 +8,7 @@
 %global wmi_ver      7.3.1
 
 Name:           honor-fmbp
-Version:        1.0.9
+Version:        1.1.0
 Release:        1%{?dist}
 Summary:        Linux support for the HONOR MagicBook Pro 14 2025 (FMB-P)
 License:        GPL-2.0-or-later AND GPL-2.0-only AND CC-BY-4.0 AND LicenseRef-OEM-firmware-derived
@@ -258,6 +258,14 @@ modprobe honor-fmbp-kbdlight >/dev/null 2>&1 || :
 %{_usrsrc}/huawei-wmi-fmbp-%{wmi_ver}/
 
 %changelog
+* Thu Dec 10 2026 René Fritz <13253123+colorcube@users.noreply.github.com> - 1.1.0-1
+- huawei-wmi: on kernel 7.3, Fuwei Xie's platform_profile series v5: the desktop
+  power mode (KDE/GNOME, tuned-ppd) switches Smart Mode / High Performance, Fn+P
+  is reported back, also with Secure Boot (mrueg, #57; tested on the FMB-P, #51)
+- kbdlight: DMI modalias for autoloading (mrueg, #53)
+- dsdt-select: warn when GRUB loads another DSDT that shadows ours (mrueg, #54)
+- diag: DSDT override section, lockdown mode, faster package lookup (mrueg, #55)
+
 * Wed Dec 09 2026 René Fritz <13253123+colorcube@users.noreply.github.com> - 1.0.9-1
 - hwmon: no more ±256 RPM spikes from combining two different fan readings
   (mrueg, #48)
