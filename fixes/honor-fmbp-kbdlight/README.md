@@ -32,7 +32,7 @@ echo steady | sudo tee /sys/class/leds/huawei::kbd_backlight/mode
 ```sh
 sudo cp -r . /usr/src/honor-fmbp-kbdlight-1.1
 sudo dkms install honor-fmbp-kbdlight/1.1
-sudo install -m644 honor-fmbp-kbdlight.conf /etc/modules-load.d/   # no modalias -> load explicitly
+sudo install -m644 honor-fmbp-kbdlight.conf /etc/modules-load.d/   # load at boot until DMI autoload is confirmed
 ```
 
 Tested: Fedora 44, kernel 7.3 (0/50/100 % via Fn+Space and the KDE slider).
