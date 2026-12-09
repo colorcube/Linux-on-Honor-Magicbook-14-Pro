@@ -1,17 +1,18 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-2.0-only
 # SPDX-FileCopyrightText: 2026 Philip Walsh (drphilth)
-# Install as /etc/initramfs-tools/hooks/honor-fmbp-dsdt (Debian/Ubuntu).
+# Install as /etc/initramfs-tools/hooks/honor-fmbp-dsdt (Debian/Ubuntu); the Debian
+# package ships it as /usr/share/initramfs-tools/hooks/honor-fmbp-dsdt.
 # honor-fmbp-dsdt initramfs hook: prepend the SELECTED corrected HONOR FMB-P DSDT as an
 # uncompressed early cpio (kernel/firmware/acpi/dsdt.aml) so acpi_table_upgrade() replaces
 # the firmware table before the kernel ever parses it. Boot-critical on the FMB-P: the
 # stock DSDT's NFC0 load abort hides the NVMe and touchpad.
 #
-# This hook is deliberately dumb: it copies whatever /usr/lib/honor-fmbp/acpi/dsdt.aml
-# at. The global/Chinese SKU choice is resolved once, at install time, by
-# honor-fmbp-dsdt-select (invoked from the postinst) — never here, so kernel updates don't
-# re-detect a hardware constant. If no variant was selected (not an FMB-P, or an
-# unrecognised BIOS) the symlink is absent and this hook emits nothing.
+# This hook is deliberately dumb: it copies /usr/lib/honor-fmbp/acpi/dsdt.aml as is. The
+# global/Chinese SKU choice is resolved once, at install time, by honor-fmbp-dsdt-select
+# (invoked from the postinst), never here, so kernel updates don't re-detect a hardware
+# constant. If no variant was selected (not an FMB-P, or an unrecognised BIOS) the file
+# is absent and this hook emits nothing.
 PREREQ=""
 prereqs() { echo "$PREREQ"; }
 case "$1" in
