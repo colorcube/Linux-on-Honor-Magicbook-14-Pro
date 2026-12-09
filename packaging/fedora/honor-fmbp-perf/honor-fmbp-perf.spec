@@ -10,6 +10,9 @@ Summary:        High Performance Mode daemon for the HONOR MagicBook Pro 14 (FMB
 License:        GPL-2.0-or-later
 URL:            https://github.com/yhshzh/honor-fmbp-perf
 Source0:        %{url}/archive/v%{version}/%{name}-%{version}.tar.gz
+# yhshzh/honor-fmbp-perf#5: parse the flat debugfs replies of huawei-wmi with the
+# platform_profile series (huawei-wmi-fmbp-dkms on kernel 7.3); drop with the next release
+Patch0:         0001-Parse-flat-huawei-wmi-debugfs-replies.patch
 BuildArch:      noarch
 BuildRequires:  python3
 BuildRequires:  systemd-rpm-macros
@@ -28,7 +31,7 @@ clamp), sets EPP 64 on AC balanced and notifies on Fn+P. Works with
 thermald --adaptive (Fedora's default). Written by yhshzh.
 
 %prep
-%autosetup -n %{name}-%{version}
+%autosetup -p1 -n %{name}-%{version}
 
 %build
 # pure Python, nothing to build
@@ -69,6 +72,8 @@ echo "enable honor-perf.service" > %{buildroot}%{_presetdir}/50-honor-perf.prese
   loop on config errors or unsupported machines, keep the user's power profile
   and EPP at startup and on power supply changes, keep the main loop running on
   repeated errors, status answered from the last poll
+- Parse the flat debugfs replies of huawei-wmi with the platform_profile series
+  (huawei-wmi-fmbp-dkms on kernel 7.3), from yhshzh/honor-fmbp-perf#5
 
 * Sat Nov 28 2026 René Fritz <13253123+colorcube@users.noreply.github.com> - 0.1.1-1
 - Update to v0.1.1: power profile sync over D-Bus (works with tuned-ppd)
