@@ -1,0 +1,2 @@
+usr/lib/udev/hwdb.d
+usr/lib/udev/rules.d/99-honor-fmbp-touchscreen*.rules

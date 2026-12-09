@@ -1,0 +1,77 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: Linux-on-Honor-Magicbook-14-Pro
+Upstream-Contact: https://github.com/colorcube/Linux-on-Honor-Magicbook-14-Pro/issues
+Source: https://github.com/colorcube/Linux-on-Honor-Magicbook-14-Pro
+Comment: Per-file details are in REUSE.toml and the SPDX headers of the source tree.
+
+Files: *
+Copyright: 2025-2026 René Fritz and the Linux-on-Honor-Magicbook-14-Pro contributors
+ 2025-2026 Philip Walsh (drphilth)
+License: GPL-2.0-or-later
+
+Files: *.md docs/*
+Copyright: 2025-2026 René Fritz and the Linux-on-Honor-Magicbook-14-Pro contributors
+License: CC-BY-4.0
+Comment: See LICENSES/CC-BY-4.0.txt in the source tree.
+
+Files: dsdt/honor-fmbp-dsdt-select
+ dsdt/initramfs/initramfs-tools-honor-fmbp-dsdt
+ fixes/honor-fmbp-hwmon/*
+ fixes/honor-fmbp-kbdlight/*
+ fixes/battery/*
+ fixes/udev/99-honor-fmbp-touchscreen*.rules
+ tools/honor-fmbp-touchscreen-toggle
+ packaging/debian/iso/*
+Copyright: 2026 Philip Walsh (drphilth)
+ 2026 tsukasagenesis
+ 2026 Manuel Rüger
+ 2026 René Fritz and the Linux-on-Honor-Magicbook-14-Pro contributors
+License: GPL-2.0-only
+
+Files: fixes/huawei-wmi-dkms/*
+Copyright: Ayman Bagabas and the Linux kernel contributors
+ 2024 egormanga
+ 2026 tsukasagenesis
+ 2026 Fuwei Xie
+ 2026 Eren Özen
+License: GPL-2.0-only
+
+Files: fixes/libfprint/* fixes/legacy/libfprint-identity-fallback/* packaging/fedora/libfprint/*
+Copyright: The libfprint contributors
+License: LGPL-2.1-or-later
+Comment: Not shipped in any binary package built from this source.
+
+Files: dsdt/prebuilt/*
+Copyright: HONOR Device Co., Ltd. (original firmware DSDT)
+ 2025-2026 denis-bb, Philip Walsh (drphilth) and contributors (fixes)
+License: LicenseRef-OEM-firmware-derived
+ Decompiled from the FMB-P system firmware's ACPI DSDT, minimally patched (NFC0
+ load-time abort fix, touchscreen PowerResource, OEM revision bump) and
+ recompiled with iasl. Only the changes required to boot Linux on this hardware
+ are applied; dsdt/build.sh and dsdt/prebuilt/fix.global.patch document them.
+ Redistributed to owners of the covered hardware as an interoperability fix.
+
+License: GPL-2.0-or-later
+ This program is free software; you can redistribute it and/or modify it under
+ the terms of the GNU General Public License as published by the Free Software
+ Foundation; either version 2 of the License, or (at your option) any later
+ version.
+ .
+ On Debian systems, the complete text of the GNU General Public License version
+ 2 can be found in "/usr/share/common-licenses/GPL-2".
+
+License: GPL-2.0-only
+ This program is free software; you can redistribute it and/or modify it under
+ the terms of the GNU General Public License version 2 as published by the Free
+ Software Foundation.
+ .
+ On Debian systems, the complete text of the GNU General Public License version
+ 2 can be found in "/usr/share/common-licenses/GPL-2".
+
+License: LGPL-2.1-or-later
+ On Debian systems, the complete text of the GNU Lesser General Public License
+ version 2.1 can be found in "/usr/share/common-licenses/LGPL-2.1".
+
+License: CC-BY-4.0
+ Creative Commons Attribution 4.0 International,
+ https://creativecommons.org/licenses/by/4.0/legalcode
