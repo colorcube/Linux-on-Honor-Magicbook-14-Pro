@@ -1,0 +1,32 @@
+#!/bin/sh
+set -e
+
+if [ "$1" = configure ]; then
+    # Starts the service when huawei-wmi binds (see 99-honor-fmbp-battery.rules).
+    udevadm control --reload >/dev/null 2>&1 || true
+
+    # Compile the "Battery Health Charging" defaults into the system 'local' database and
+    # make sure the user profile reads it (append, don't clobber an admin's profile).
+    if command -v dconf >/dev/null 2>&1; then
+        profile=/etc/dconf/profile/user
+        # Up to 1.0.5 the append could glue onto a last line without a newline
+        # ("system-db:gdmsystem-db:local"): strip that suffix, the append below re-adds it.
+        if [ -f "$profile" ] && dpkg --compare-versions "$2" lt 1.0.8~; then
+            sed -i 's/^\(..*[^[:space:]]\)system-db:local$/\1/' "$profile"
+        fi
+        if [ ! -e "$profile" ]; then
+            mkdir -p /etc/dconf/profile
+            printf 'user-db:user\nsystem-db:local\n' > "$profile"
+        elif ! grep -qx 'system-db:local' "$profile"; then
+            # Add a newline first if the file lacks a trailing one, or the append glues
+            # onto the last line (e.g. "system-db:gdmsystem-db:local"). (mrueg, drphilth#5)
+            [ -z "$(tail -c1 "$profile")" ] || echo >> "$profile"
+            echo 'system-db:local' >> "$profile"
+        fi
+        dconf update || true
+    fi
+fi
+
+#DEBHELPER#
+
+exit 0

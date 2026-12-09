@@ -1,0 +1,22 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: honor-fmbp-perf
+Upstream-Contact: https://github.com/yhshzh/honor-fmbp-perf/issues
+Source: https://github.com/yhshzh/honor-fmbp-perf
+
+Files: *
+Copyright: 2026 yhshzh <https://github.com/yhshzh>
+License: GPL-2.0-or-later
+
+Files: debian/*
+Copyright: 2026 Manuel Rüger
+ 2026 René Fritz and the Linux-on-Honor-Magicbook-14-Pro contributors
+License: GPL-2.0-or-later
+
+License: GPL-2.0-or-later
+ This program is free software; you can redistribute it and/or modify it under
+ the terms of the GNU General Public License as published by the Free Software
+ Foundation; either version 2 of the License, or (at your option) any later
+ version.
+ .
+ On Debian systems, the complete text of the GNU General Public License version
+ 2 can be found in "/usr/share/common-licenses/GPL-2".

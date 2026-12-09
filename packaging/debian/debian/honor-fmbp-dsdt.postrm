@@ -1,0 +1,26 @@
+#!/bin/sh
+set -e
+
+case "$1" in
+remove|purge)
+    # The selected table is created by honor-fmbp-dsdt-select, dpkg does not track it
+    # (the prerm already removed it and rebuilt the initramfs).
+    rm -rf /usr/lib/honor-fmbp/acpi
+    rmdir /usr/lib/honor-fmbp 2>/dev/null || true
+    if [ "$1" = remove ]; then
+        msg="honor-fmbp-dsdt removed: after the next reboot the touchpad, touchscreen and USB-C need the DSDT override again (reinstall honor-fmbp-dsdt)."
+        { printf '\n%s\n' "$msg" > /dev/tty; } 2>/dev/null || true
+        echo "WARNING: $msg" >&2
+    fi
+    ;;
+esac
+
+if [ "$1" = purge ]; then
+    # Admin-created settings (variant force, removal opt-in); purge means forget them.
+    rm -f /etc/honor-fmbp/dsdt-force /etc/honor-fmbp/allow-dsdt-removal
+    rmdir /etc/honor-fmbp 2>/dev/null || true
+fi
+
+#DEBHELPER#
+
+exit 0

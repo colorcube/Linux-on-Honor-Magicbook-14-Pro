@@ -1,0 +1,28 @@
+#!/usr/bin/make -f
+# SPDX-License-Identifier: GPL-2.0-or-later
+# SPDX-FileCopyrightText: 2026 Manuel Rüger (mrueg) — drphilth/honor-magicbook-pro-14-ubuntu#10
+# SPDX-FileCopyrightText: 2026 René Fritz and the Linux-on-Honor-Magicbook-14-Pro contributors
+#
+# Debian package for yhshzh's honor-fmbp-perf, built from the upstream release tarball
+# (packaging/debian/build.sh honor-fmbp-perf). Same layout as
+# packaging/fedora/honor-fmbp-perf/honor-fmbp-perf.spec.
+
+%:
+	dh $@
+
+override_dh_auto_install:
+	install -Dm755 honor-perfd.py debian/honor-fmbp-perf/usr/libexec/honor-perfd
+	install -Dm755 honor-perf.py  debian/honor-fmbp-perf/usr/bin/honor-perf
+	install -Dm644 honor-perf.service debian/honor-fmbp-perf/usr/lib/systemd/system/honor-perf.service
+	sed -i 's#^ExecStart=.*#ExecStart=/usr/libexec/honor-perfd#' debian/honor-fmbp-perf/usr/lib/systemd/system/honor-perf.service
+	install -Dm644 honor-perf.default debian/honor-fmbp-perf/etc/default/honor-perf
+
+# Upstream's unit tests (stdlib only, no hardware access).
+override_dh_auto_test:
+ifeq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))
+	python3 -I test_honor_perf.py
+endif
+
+# install fails on a missing file; this checks that the sed above matched.
+execute_before_dh_gencontrol:
+	grep -qx 'ExecStart=/usr/libexec/honor-perfd' debian/honor-fmbp-perf/usr/lib/systemd/system/honor-perf.service

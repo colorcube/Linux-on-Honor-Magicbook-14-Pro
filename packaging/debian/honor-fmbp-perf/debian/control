@@ -1,0 +1,27 @@
+Source: honor-fmbp-perf
+Section: utils
+Priority: optional
+Maintainer: Philip Walsh <packages@drphilth.com>
+Build-Depends: debhelper-compat (= 13), python3:any <!nocheck>
+Standards-Version: 4.7.0
+Rules-Requires-Root: no
+Homepage: https://github.com/yhshzh/honor-fmbp-perf
+Vcs-Browser: https://github.com/colorcube/Linux-on-Honor-Magicbook-14-Pro/tree/main/packaging/debian/honor-fmbp-perf
+
+Package: honor-fmbp-perf
+Architecture: all
+Depends: python3, thermald, ${misc:Depends}
+Recommends: libnotify-bin
+Description: HONOR MagicBook Pro 14 (FMB-P) High Performance Mode daemon (optional)
+ yhshzh's honor-fmbp-perf: a small daemon (honor-perfd) and CLI (honor-perf)
+ that bring the FMB-P's High Performance Mode to Linux until huawei-wmi gains
+ platform_profile support and thermald handles the Intel DTT keep-alive. It
+ sends the DTT "imok" keep-alive while thermald runs, which lifts the EC's
+ 50 W package-power clamp; syncs PL2 from the firmware's DTT DataVault;
+ switches the EC mode (Fn+P or `honor-perf high|balanced`) via the huawei-wmi
+ debugfs interface; sets EPP 64 on AC in balanced mode; and keeps the power
+ profile in step.
+ .
+ Needs kernel lockdown off (Secure Boot disabled): lockdown blocks the debugfs
+ writes; the service then stops at startup with an error saying so. On other
+ hardware it stops the same way.

@@ -1,0 +1,63 @@
+#!/usr/bin/make -f
+# SPDX-License-Identifier: GPL-2.0-or-later
+# SPDX-FileCopyrightText: 2026 Philip Walsh (drphilth) — https://github.com/drphilth/honor-magicbook-pro-14-ubuntu
+# SPDX-FileCopyrightText: 2026 René Fritz and the Linux-on-Honor-Magicbook-14-Pro contributors
+#
+# Debian/Ubuntu packages for the HONOR MagicBook Pro 14 2025 (FMB-P). The file layout
+# follows packaging/fedora/honor-fmbp/honor-fmbp.spec; build with packaging/debian/build.sh,
+# which places this directory at the top of the source tree.
+
+%:
+	dh $@ --with dkms
+
+override_dh_auto_build:
+	# The kernel only applies an initrd DSDT override whose OEM revision exceeds the
+	# firmware's (2 on BIOS <= 1.16): refuse to ship a table it would silently ignore.
+	for a in dsdt/prebuilt/dsdt.global.aml dsdt/prebuilt/dsdt.chinese.aml; do \
+		test "$$(od -An -tu4 -j24 -N4 $$a | tr -d ' ')" -gt 2 || exit 1; \
+	done
+
+override_dh_auto_install:
+	set -e; \
+	d=debian/honor-fmbp-dsdt; \
+	install -Dm644 dsdt/prebuilt/dsdt.global.aml  $$d/usr/share/honor-fmbp/dsdt/dsdt.global.aml; \
+	install -Dm644 dsdt/prebuilt/dsdt.chinese.aml $$d/usr/share/honor-fmbp/dsdt/dsdt.chinese.aml; \
+	install -Dm644 dsdt/prebuilt/fix.global.patch $$d/usr/share/honor-fmbp/dsdt/fix.global.patch; \
+	install -Dm755 dsdt/honor-fmbp-dsdt-select    $$d/usr/sbin/honor-fmbp-dsdt-select; \
+	install -Dm644 dsdt/initramfs/dracut-10-honor-fmbp-dsdt.conf $$d/usr/lib/dracut/dracut.conf.d/10-honor-fmbp-dsdt.conf; \
+	install -Dm755 dsdt/initramfs/initramfs-tools-honor-fmbp-dsdt $$d/usr/share/initramfs-tools/hooks/honor-fmbp-dsdt; \
+	d=debian/honor-fmbp-udev; \
+	install -Dm644 -t $$d/usr/lib/udev/hwdb.d fixes/udev/61-honor-fmbp-keyboard.hwdb fixes/udev/61-honor-fmbp-touchpad.hwdb; \
+	install -Dm644 -t $$d/usr/lib/udev/rules.d fixes/udev/99-honor-fmbp-touchscreen.rules fixes/udev/99-honor-fmbp-touchscreen-toggle.rules; \
+	d=debian/honor-fmbp-battery; \
+	install -Dm644 fixes/battery/honor-fmbp-battery.service $$d/usr/lib/systemd/system/honor-fmbp-battery.service; \
+	install -Dm644 fixes/battery/99-honor-fmbp-battery.rules $$d/usr/lib/udev/rules.d/99-honor-fmbp-battery.rules; \
+	install -Dm644 fixes/battery/honor-fmbp-battery.default $$d/etc/default/honor-fmbp-battery; \
+	install -Dm644 fixes/battery/gnome-battery-health-charging.dconf $$d/etc/dconf/db/local.d/00-honor-fmbp-battery; \
+	d=debian/honor-fmbp-tools; \
+	install -Dm755 tools/honor-fmbp-diag               $$d/usr/bin/honor-fmbp-diag; \
+	install -Dm755 tools/honor-fmbp-touchscreen-toggle $$d/usr/bin/honor-fmbp-touchscreen-toggle; \
+	install -Dm755 tools/honor-fmbp-battery-probe      $$d/usr/sbin/honor-fmbp-battery-probe; \
+	for m in honor-fmbp-hwmon:honor-fmbp-hwmon-dkms honor-fmbp-kbdlight:honor-fmbp-kbdlight-dkms \
+	         huawei-wmi-dkms:huawei-wmi-fmbp-dkms; do \
+		dir=$${m%%:*}; pkg=$${m#*:}; \
+		name=$$(sed -n 's/^PACKAGE_NAME="\(.*\)"/\1/p' fixes/$$dir/dkms.conf); \
+		ver=$$(sed -n 's/^PACKAGE_VERSION="\(.*\)"/\1/p' fixes/$$dir/dkms.conf); \
+		install -Dm644 -t debian/$$pkg/usr/src/$$name-$$ver fixes/$$dir/*.c fixes/$$dir/Makefile fixes/$$dir/dkms.conf; \
+	done; \
+	install -Dm644 fixes/honor-fmbp-hwmon/honor-fmbp-hwmon.conf debian/honor-fmbp-hwmon-dkms/usr/lib/modules-load.d/honor-fmbp-hwmon.conf; \
+	install -Dm644 fixes/honor-fmbp-kbdlight/honor-fmbp-kbdlight.conf debian/honor-fmbp-kbdlight-dkms/usr/lib/modules-load.d/honor-fmbp-kbdlight.conf
+
+override_dh_dkms:
+	dh_dkms -phonor-fmbp-hwmon-dkms    -- fixes/honor-fmbp-hwmon/dkms.conf
+	dh_dkms -phonor-fmbp-kbdlight-dkms -- fixes/honor-fmbp-kbdlight/dkms.conf
+	dh_dkms -phuawei-wmi-fmbp-dkms     -- fixes/huawei-wmi-dkms/dkms.conf
+
+# The battery unit is started by its udev rule as soon as huawei-wmi binds; on upgrades
+# re-applying the threshold is harmless.
+override_dh_installsystemd:
+	dh_installsystemd -phonor-fmbp-battery honor-fmbp-battery.service
+
+# honor-fmbp-dsdt-select rebuilds the initramfs when the selection changes (postinst) or
+# is removed (prerm); debhelper's update-initramfs trigger would only rebuild it again.
+override_dh_installinitramfs:

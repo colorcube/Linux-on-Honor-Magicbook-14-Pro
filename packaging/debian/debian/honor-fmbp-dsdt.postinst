@@ -1,0 +1,29 @@
+#!/bin/sh
+set -e
+
+case "$1" in
+configure|abort-remove)
+    # Up to 1.0.5 (ppa:drphilth/honor-fmbp) the selection lived in /usr/share/honor-fmbp/acpi
+    # (plus a dsdt.aml symlink). Carry it over so an active override keeps its variant.
+    old=/usr/share/honor-fmbp/acpi/dsdt.aml
+    new=/usr/lib/honor-fmbp/acpi/dsdt.aml
+    if [ "$1" = configure ] && dpkg --compare-versions "$2" lt 1.0.8~; then
+        if [ -f "$old" ] && [ ! -e "$new" ]; then
+            mkdir -p "${new%/*}"
+            cp -f "$old" "$new"
+        fi
+        rm -rf /usr/share/honor-fmbp/acpi
+        rm -f /usr/share/honor-fmbp/dsdt.aml
+    fi
+
+    # Selects the global/Chinese table and rebuilds the initramfs if the selection changed
+    # (abort-remove: the prerm had already removed the selection).
+    /usr/sbin/honor-fmbp-dsdt-select ||
+        echo "honor-fmbp-dsdt: variant selection failed; the DSDT override may be inactive" >&2
+    # (it also warns when GRUB loads another DSDT that would shadow ours)
+    ;;
+esac
+
+#DEBHELPER#
+
+exit 0

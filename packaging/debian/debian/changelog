@@ -1,0 +1,134 @@
+honor-fmbp (1.1.0) resolute; urgency=medium
+
+  * Build from colorcube/Linux-on-Honor-Magicbook-14-Pro (packaging/debian), the
+    same sources as the Fedora COPR packages:
+    - honor-fmbp-config is split into honor-fmbp-udev, honor-fmbp-battery and
+      honor-fmbp-tools (transitional package kept).
+    - new huawei-wmi-fmbp-dkms: FMB-P hotkey map (touchpad toggle, camera,
+      Fn+P, Fn+R, keyboard backlight); one source per kernel series, the 7.3
+      one with Fuwei Xie's platform_profile series v5 (Smart Mode / High
+      Performance as power profiles, tested on an FMB-P)
+      (drphilth#8, drphilth#11).
+    - honor-fmbp-udev: touchpad ghost brightness/mic-mute keys, scancode f8;
+      touchscreen rules run on the eventN node only.
+    - honor-fmbp-battery: unit renamed to honor-fmbp-battery.service; also
+      started when huawei-wmi binds.
+    - honor-fmbp-tools: honor-fmbp-diag (with the Debian checks from
+      drphilth#12: selected DSDT, DSDT in the initramfs, lockdown, GRUB
+      overrides, package versions) and honor-fmbp-battery-probe.
+    - honor-fmbp-dsdt: selection rules from drphilth#7 (detect only from the
+      firmware's own table, keep a selection while an override is active,
+      search journal and dmesg, warn when a GRUB-loaded DSDT shadows ours);
+      refuse removal on an FMB-P unless /etc/honor-fmbp/allow-dsdt-removal
+      exists, forget the settings on purge. The selected table moves to
+      /usr/lib/honor-fmbp/acpi, the dracut config to
+      /usr/lib/dracut/dracut.conf.d; the initramfs is only rebuilt when the
+      selection changed. Tables rebuilt with dsdt/build.sh.
+    - Drop honor-fmbp-archive-keyring: the packages are built locally
+      (packaging/debian/build.sh) and installed from the .deb files, not
+      from a PPA. An installed copy stays until it is removed.
+    - honor-fmbp-battery: don't glue system-db:local onto a dconf profile
+      without a trailing newline, and repair profiles 1.0.5 broke (drphilth#5).
+    - honor-fmbp-hwmon-dkms: don't combine bytes from two different fan
+      readings (drphilth#5).
+    - honor-fmbp-kbdlight-dkms: report Fn+Space level changes to the desktop;
+      DMI modalias like honor-fmbp-hwmon (drphilth#5).
+    - honor-magicbook-pro-14: drop acpi-call-dkms (no longer used),
+      libpam-fprintd is now recommended; suggests the separate
+      honor-fmbp-perf source package (drphilth#10).
+    - honor-fmbp-tools: honor-fmbp-diag reports whether the HDR EDID
+      override is active.
+    - Same version as the Fedora package (1.1.0).
+
+ -- Manuel Rüger <manuel@rueg.eu>  Wed, 09 Dec 2026 23:43:17 +0100
+
+honor-fmbp (1.0.5) resolute; urgency=medium
+
+  * honor-fmbp-hwmon-dkms, honor-fmbp-kbdlight-dkms: ship a modules-load.d
+    drop-in so the driver actually loads on a clean boot. Both modules have no
+    device modalias (they instantiate the fan hwmon / huawei::kbd_backlight LED
+    unconditionally on the FMB-P), so nothing was loading them at boot on a
+    fresh install — the fan RPM sensors and the GNOME keyboard-backlight control
+    were silently absent until a manual modprobe. Each DKMS package now installs
+    /usr/lib/modules-load.d/<module>.conf and the build guard requires it.
+    (Exposed by the 2026-07-11 clean reinstall.)
+
+ -- Philip Walsh <packages@drphilth.com>  Sat, 11 Jul 2026 19:48:19 +0100
+
+honor-fmbp (1.0.4) resolute; urgency=medium
+
+  * honor-fmbp-dsdt: support dracut as well as initramfs-tools, and stop
+    forcing a generator swap. Ubuntu 26.04 defaults to dracut, so the old
+    "Depends: initramfs-tools" pulled initramfs-tools over the network and
+    removed dracut on a fresh install — breaking the offline pre-first-boot
+    guarantee. Now:
+    - Depends: initramfs-tools | dracut (satisfied by whichever is already
+      present; no network fetch, no swap).
+    - ship /etc/dracut.conf.d/10-honor-fmbp-dsdt.conf (acpi_override +
+      acpi_table_dir) alongside the existing initramfs-tools hook; only the
+      active generator's mechanism fires.
+    - honor-fmbp-dsdt-select now also keeps /usr/share/honor-fmbp/acpi/ (the
+      dracut table dir) holding just the selected SKU's AML, and rebuilds via
+      update-initramfs (generator-agnostic on Ubuntu; dracut ships the shim),
+      falling back to `dracut --force --regenerate-all` if only dracut-core
+      is present.
+
+ -- Philip Walsh <packages@drphilth.com>  Tue, 07 Jul 2026 16:36:11 +0100
+
+honor-fmbp (1.0.3) resolute; urgency=medium
+
+  * New binary honor-fmbp-archive-keyring: ships the ppa:drphilth/honor-fmbp
+    deb822 .sources file and the PPA's signing key under /usr/share/keyrings.
+    Installing it "adds the PPA" purely by dropping files — no
+    add-apt-repository, no keyserver round-trip — so it can be applied from the
+    installer chroot with no network; the repo is only contacted later on apt
+    update/upgrade. The metapackage now depends on it. Launchpad mints a PPA
+    signing key only on first upload, so the key is a placeholder until
+    keyring/fetch-ppa-key.sh is run post-publish; debian/rules excludes the
+    keyring binary (rather than blocking the whole build) while the placeholder
+    is present, keeping the boot-critical packages buildable for test ISOs.
+  * honor-magicbook-pro-14: reword the description — the Intel SOF audio
+    firmware is pulled from the Ubuntu archive (firmware-sof-signed), not
+    shipped by this package.
+
+ -- Philip Walsh <packages@drphilth.com>  Sat, 04 Jul 2026 11:00:00 +0100
+
+honor-fmbp (1.0.2) resolute; urgency=medium
+
+  * honor-fmbp-dsdt: support both FMB-P BIOS SKUs. Ship the corrected DSDT for
+    the global and Chinese variants (they differ only in six NVS base
+    addresses) and pick the right one at install by matching the live firmware
+    DSDT's GNVS signature (new honor-fmbp-dsdt-select, run from postinst; the
+    initramfs hook is now variant-agnostic). The Chinese AML is derived from
+    the same fixes but is untested on real Chinese hardware — see
+    README.Debian. Override with /etc/honor-fmbp/dsdt-force. Global path
+    unchanged (byte-identical AML).
+  * honor-fmbp-config: ship honor-battery-thresholds.service (previously hand-
+    installed), configurable via /etc/default/honor-fmbp-battery; restores the
+    EC charge-limit preset at boot (default 70-90%).
+  * honor-fmbp-config: pre-seed the maniacx "Battery Health Charging" GNOME
+    extension's presets (dconf system default) to the ranges huawei-wmi
+    enforces, so its Quick Settings panel is correct out of the box.
+  * honor-magicbook-pro-14: Recommends gnome-shell-extension-manager.
+
+ -- Philip Walsh <packages@drphilth.com>  Fri, 03 Jul 2026 15:00:00 +0100
+
+honor-fmbp (1.0.1) resolute; urgency=high
+
+  * Restore the per-package payload wiring (.install/.dkms/.initramfs-hook/
+    .postinst) accidentally deleted in commit 97bd4eb; the 1.0.0 debs rebuilt
+    after that deletion were empty (docs only), and reinstalling them made
+    dpkg remove the DSDT override and DKMS sources — unbootable system
+    (no NVMe) on 2026-07-02.
+  * debian/rules: fail the build unless every staged payload file exists, so
+    an empty package can never be produced silently again.
+
+ -- Philip Walsh <packages@drphilth.com>  Fri, 03 Jul 2026 12:00:00 +0100
+
+honor-fmbp (1.0.0) resolute; urgency=medium
+
+  * Initial packaging: hwmon + kbdlight DKMS modules, corrected DSDT as an
+    initramfs early ACPI override, udev/hwdb input quirks, and the
+    honor-magicbook-pro-14 metapackage.
+
+ -- Philip Walsh <packages@drphilth.com>  Thu, 02 Jul 2026 21:43:41 +0100
