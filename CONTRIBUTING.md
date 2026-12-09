@@ -32,6 +32,8 @@ Open an issue with the "Test report" template. Include the output of
 
 ## Packages
 
-Fedora packages (COPR) are being built from `packaging/fedora/`. If you want packages
-for another distribution and can test them, open an issue and we'll set them up
-together.
+Fedora packages (COPR) are built from `packaging/fedora/`, Debian/Ubuntu packages
+from `packaging/debian/`. Both ship the same files from `dsdt/`, `fixes/` and `tools/`,
+so a change there usually needs a matching entry in both changelogs. If you want
+packages for another distribution and can test them, open an issue and we'll set them
+up together.

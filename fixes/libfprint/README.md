@@ -6,8 +6,8 @@ The FMB-P ships with one of several sensors in the power button. Check yours wit
 
 | USB ID | Sensor | Status |
 |---|---|---|
-| `10a5:9924` | FPC L:2407 (most global units) | patch below, upstream MR [!666](https://gitlab.freedesktop.org/libfprint/libfprint/-/merge_requests/666) open |
-| `1c7a:05aa` | EgisTec ET171 (Chinese units, some others) | SDCP fork: [drphilth/honor-fmbp-libfprint-sdcp](https://github.com/drphilth/honor-fmbp-libfprint-sdcp); guide: [westi77](https://github.com/westi77/magic_book_pro_14_linux_guide/blob/main/Fingerprint-1c7a.md) |
+| `10a5:9924` | FPC L:2407 (most global units) | patch below, upstream MR [!666](https://gitlab.freedesktop.org/libfprint/libfprint/-/merge_requests/666) open; Ubuntu: `honor-fmbp-libfprint-sdcp` ≥ `honor9` from ppa:drphilth/honor-fmbp |
+| `1c7a:05aa` | EgisTec ET171 (Chinese units, some others) | SDCP fork: [drphilth/honor-fmbp-libfprint-sdcp](https://github.com/drphilth/honor-fmbp-libfprint-sdcp) (Ubuntu package of the same name); guide: [westi77](https://github.com/westi77/magic_book_pro_14_linux_guide/blob/main/Fingerprint-1c7a.md) |
 | `10a5:a920` | FPC (other variant) | fork: [feraxtx/libfprint-10a5-a920](https://github.com/feraxtx/libfprint-10a5-a920) |
 
 ## FPC 10a5:9924
