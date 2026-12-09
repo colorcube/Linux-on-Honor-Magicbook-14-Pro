@@ -33,7 +33,7 @@ without the override; it is then only needed for the touchscreen
 | Wi-Fi, Bluetooth, audio, webcam, lid, suspend (s2idle) | ✅ | ✅ | [docs/hardware/](docs/hardware/) |
 | Power button | ✅ hold ~0.5 s | ✅ | [power button](docs/hardware/power-button.md) |
 | HDR in GNOME/KDE/Hyprland | ❌ | EDID override (optional) | [display](docs/hardware/display.md) |
-| Performance mode (Fn+P, 50 W clamp) | ❌ capped at 50 W | ✅ optional package `honor-fmbp-perf` (80–115 W) | [performance](docs/hardware/performance.md) |
+| Performance mode (Fn+P, 50 W clamp) | ❌ capped at 50 W | ✅ desktop power mode ↔ EC mode (DKMS, kernel 7.3); 80–115 W with the optional `honor-fmbp-perf` | [performance](docs/hardware/performance.md) |
 | S3 deep sleep | ❌ hardware is S0ix-only | hibernate works | [sleep](docs/hardware/sleep.md) |
 | Wi-Fi fails after warm reboot | open (#26) | — | [wifi](docs/hardware/wifi.md) |
 | IR camera / face unlock | — no IR camera in the 2025 model | — | |

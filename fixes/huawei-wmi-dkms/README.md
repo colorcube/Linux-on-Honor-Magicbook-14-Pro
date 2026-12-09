@@ -45,7 +45,11 @@ is registered.
 
 v5 doesn't apply to v7.0 (it builds on fn-lock changes from 7.1–7.3), so the 7.0 source
 keeps the plain keymap. RFC v2 of the series was tested on an FMB-P (225H, BIOS 1.16) by
-yhshzh; **v5 has not been tested on an FMB-P yet**. Reports welcome.
+yhshzh. **v5 was tested on a global FMB-P** (285H, BIOS 1.13, Fedora 45, kernel 7.3.8,
+tuned-ppd, KDE; #51): the KDE power applet, tuned-ppd and Fn+P stay in sync with the EC,
+AC unplug falls back to Smart Mode, Fn+P on battery is refused, one notification per
+change. tuned-ppd only watches `platform_profile` if it exists when tuned-ppd starts:
+after loading the module by hand, restart tuned-ppd (a reboot does it anyway).
 
 ```sh
 cat /sys/firmware/acpi/platform_profile_choices   # balanced performance
