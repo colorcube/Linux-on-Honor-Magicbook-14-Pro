@@ -1,0 +1,85 @@
+From 7d4690ffd343b8b1430e2fe8815f43cb8b1b94b6 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Manuel=20R=C3=BCger?= <manuel@rueg.eu>
+Date: Wed, 9 Dec 2026 17:18:43 +0100
+Subject: [PATCH] Parse flat huawei-wmi debugfs replies
+
+HWMI replies with 4 reserved bytes, then the status and the data.
+huawei-wmi's debugfs `call` file prints a package reply as
+[{4 bytes},{status,data...}] and a single buffer as one flat
+{4 bytes,status,data...} list. wmi() only accepted the package form, so
+every GTUB/STUB call failed with "unexpected huawei-wmi reply" on models
+that return a 0x104-byte buffer, and with Fuwei Xie's huawei-wmi
+platform_profile series (v5), whose debugfs call always prints the flat
+form. Accept both, and report an empty reply as unexpected rather than
+rejected.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ README.md          |  1 +
+ honor-perfd.py     | 14 +++++++++++---
+ test_honor_perf.py | 14 ++++++++++++++
+ 3 files changed, 26 insertions(+), 3 deletions(-)
+
+diff --git a/README.md b/README.md
+index e95a352..bc757fa 100644
+--- a/README.md
++++ b/README.md
+@@ -95,6 +95,7 @@ honor-perf auto      # clear manual override and re-evaluate auto-high policy
+ 
+ - **Patched `huawei-wmi` keymap (`fixes/huawei-wmi-dkms`):** If `0x02a0`/`0x02a1`/`0x02a6` are already mapped in your kernel module, the kernel stops logging `Unknown key pressed` to `/dev/kmsg`. Mode changes, PL2/EPP sync, and mode-change notifications still work via the 2-second `GTUB`/`ODVP` poll, but instant `0x02a6` rejection notices (e.g. pressing `Fn+P` on battery) rely on unmapped kmsg events.
+ - **`IMOK` polling vs uevent:** Currently uses simple 4-second polling gated on `thermald.service` rather than listening for `thermal` subsystem `EVENT=8` (`THERMAL_EVENT_KEEP_ALIVE`) uevents. Upstream `thermald` should handle `EVENT=8` directly.
++- **`huawei-wmi` with the `platform_profile` series:** Fuwei Xie's series (under review) prints debugfs `call` replies as one flat `{...}` buffer instead of `[{...},{...}]`; both formats are parsed.
+ - **Scope:** Designed as a clean interim workaround until `platform_profile` lands in `huawei-wmi` and `imok` + PL2 AP Policy land in `thermald`.
+ 
+ ## Tests
+diff --git a/honor-perfd.py b/honor-perfd.py
+index b2243e3..a6acfd3 100755
+--- a/honor-perfd.py
++++ b/honor-perfd.py
+@@ -194,10 +194,18 @@ def number(path):
+ def wmi(arg):
+     (WMI / 'arg').write_text(f'{arg:#x}\n')
+     groups = re.findall(r'\{([^{}]*)\}', (WMI / 'call').read_text())
+-    if len(groups) != 2:
++    # HWMI returns 4 reserved bytes, then status and data. huawei-wmi prints a package
++    # reply as [{4 bytes},{status,data...}], a single buffer (0x104-byte replies, and every
++    # reply of the driver with the platform_profile series) as {4 bytes,status,data...}.
++    if len(groups) == 2:
++        reply = [int(b, 16) for b in groups[1].split(',') if b.strip()]
++    elif len(groups) == 1:
++        reply = [int(b, 16) for b in groups[0].split(',') if b.strip()][4:]
++    else:
++        reply = []
++    if not reply:
+         raise ValueError('unexpected huawei-wmi reply')
+-    reply = [int(b.strip(), 16) for b in groups[1].split(',') if b.strip()]
+-    if not reply or reply[0] != 0:
++    if reply[0] != 0:
+         raise ValueError(f'huawei-wmi rejected {arg:#x}')
+     return reply
+ 
+diff --git a/test_honor_perf.py b/test_honor_perf.py
+index 533ae46..a90dd6d 100644
+--- a/test_honor_perf.py
++++ b/test_honor_perf.py
+@@ -125,6 +125,20 @@ class InterfaceTests(unittest.TestCase):
+             with self.assertRaisesRegex(ValueError, 'rejected'):
+                 daemon.wmi(0x0e04)
+ 
++    def test_wmi_flat_buffer(self):
++        arg, call = Mock(), Mock()
++        with patch.object(daemon, 'WMI') as root:
++            root.__truediv__.side_effect = {'arg': arg, 'call': call}.__getitem__
++            call.read_text.return_value = '{0x00,0x00,0x00,0x00,0x00,0x01,0xff}'
++            self.assertEqual(daemon.wmi(0x0e04), [0, 1, 255])
++            call.read_text.return_value = '{0x00,0x00,0x00,0x00,0x01,0x00}'
++            with self.assertRaisesRegex(ValueError, 'rejected'):
++                daemon.wmi(0x0e04)
++            for bad in ('{0x00,0x00,0x00,0x00}', '', '[{0x00},{0x00},{0x00}]'):
++                call.read_text.return_value = bad
++                with self.assertRaisesRegex(ValueError, 'unexpected'):
++                    daemon.wmi(0x0e04)
++
+     def test_kmsg_codes_and_overrun(self):
+         records = [OSError(errno.EPIPE, 'overrun'), b'unrelated kernel record']
+         for code in (0, 1, 5, 6, 7):

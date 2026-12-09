@@ -60,7 +60,12 @@ Measured on a global FMB-P (Core Ultra 9 285H, BIOS 1.13, Fedora 45), full load 
 - **Kernel:** Fuwei Xie's RFC v2 series adds `platform_profile` (`\GTUB`/`\STUB`, events
   `0x2a0`/`0x2a1`/`0x2a6`) to huawei-wmi
   ([cover letter](https://lore.kernel.org/r/69C3BBDEF214121E+20261118161311.17252-1-12313607@mail.sustech.edu.cn)).
-  It is under review by Ilpo Järvinen, and yhshzh tested it on an FMB-P.
+  It is under review by Ilpo Järvinen, and yhshzh tested it on an FMB-P. v5 of the
+  series is included in `huawei-wmi-fmbp-dkms` for kernel 7.3
+  ([fixes/huawei-wmi-dkms](../../fixes/huawei-wmi-dkms/#performance-mode-platform_profile-73-source-only)),
+  so the desktop's power mode switches Smart Mode / High Performance there, also with
+  Secure Boot. v5 is not yet tested on an FMB-P. The 50 W clamp still needs the
+  keep-alive below.
 - **thermald:** yhshzh's `imok` keep-alive handling (answering the firmware's
   `INT3400` `THERMAL_EVENT_KEEP_ALIVE`) was accepted into the `thermald_next_reorg`
   branch ([intel/thermal_daemon#627](https://github.com/intel/thermal_daemon/pull/627))
