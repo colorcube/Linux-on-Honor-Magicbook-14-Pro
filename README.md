@@ -87,7 +87,9 @@ details, custom DSDT builds, and uninstall instructions.
 
 - **Ubuntu:** use drphilth's PPA ([honor-magicbook-pro-14-ubuntu](https://github.com/drphilth/honor-magicbook-pro-14-ubuntu)).
 - **Fedora-based with Secure Boot:** [Evernight Vista](https://copr.fedorainfracloud.org/coprs/evernightvista/evernight-vista)
-  ships a kernel with the DSDT built in.
+  ships a kernel with the DSDT built in. To install it on the FMB-P, use the **Honor Edition**
+  ISO from SourceForge: it includes the FMB-P drivers and the DSDT fix, so you don't need our
+  COPR packages there.
 - **Others:** `install.sh` also supports apt/initramfs-tools on a best-effort basis.
 
 We're happy to build packages for other distributions if someone can test them, so

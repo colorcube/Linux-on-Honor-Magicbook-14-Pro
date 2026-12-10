@@ -12,6 +12,8 @@ Verified on Fedora 44 (KDE), kernel 7.3, BIOS 1.13 global.
   install.
 - Remove old workarounds from the kernel command line if present: `i8042.dumbkbd=1`,
   `snd-intel-dspcfg.dsp_driver=3`, `snd-hda-intel.model=generic`.
+- **Evernight Vista** (Fedora-based): use its **Honor Edition** ISO from SourceForge. It
+  includes the FMB-P drivers and the DSDT fix, so you don't need the COPR packages below.
 
 ## 2. Install (COPR packages, recommended)
 
