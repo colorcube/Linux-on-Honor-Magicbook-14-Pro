@@ -4,15 +4,12 @@
 # HONOR MagicBook Pro 14 2025, FMB-P). Upstream: https://github.com/yhshzh/honor-fmbp-perf
 
 Name:           honor-fmbp-perf
-Version:        0.1.3
+Version:        0.1.4
 Release:        1%{?dist}
 Summary:        High Performance Mode daemon for the HONOR MagicBook Pro 14 (FMB-P)
 License:        GPL-2.0-or-later
 URL:            https://github.com/yhshzh/honor-fmbp-perf
 Source0:        %{url}/archive/v%{version}/%{name}-%{version}.tar.gz
-# yhshzh/honor-fmbp-perf#5: parse the flat debugfs replies of huawei-wmi with the
-# platform_profile series (huawei-wmi-fmbp-dkms on kernel 7.3); drop with the next release
-Patch0:         0001-Parse-flat-huawei-wmi-debugfs-replies.patch
 BuildArch:      noarch
 BuildRequires:  python3
 BuildRequires:  systemd-rpm-macros
@@ -67,6 +64,10 @@ echo "enable honor-perf.service" > %{buildroot}%{_presetdir}/50-honor-perf.prese
 %config(noreplace) %{_sysconfdir}/default/honor-perf
 
 %changelog
+* Thu Dec 10 2026 René Fritz <13253123+colorcube@users.noreply.github.com> - 0.1.4-1
+- Update to v0.1.4, which includes the parser fix for the flat huawei-wmi debugfs
+  replies (yhshzh/honor-fmbp-perf#5); drop the patch
+
 * Wed Dec 09 2026 Manuel Rüger <manuel@rueg.eu> - 0.1.3-1
 - Update to v0.1.3: exit with a clear error under kernel lockdown, no restart
   loop on config errors or unsupported machines, keep the user's power profile
