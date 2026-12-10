@@ -57,8 +57,8 @@ Measured on a global FMB-P (Core Ultra 9 285H, BIOS 1.13, Fedora 45), full load 
 | daemon, High Performance | 92.7 W | 75 / 115 W |
 
 With `huawei-wmi-fmbp-dkms` 1.1.0 (kernel 7.3, `platform_profile`) the desktop's power
-mode and Fn+P switch the EC mode, and `honor-fmbp-perf` (0.1.3 + the parser patch from
-yhshzh/honor-fmbp-perf#5) adds PL2 and the keep-alive: 59.8 W balanced, 89.6 W
+mode and Fn+P switch the EC mode, and `honor-fmbp-perf` (≥ 0.1.4, which reads the new
+debugfs format) adds PL2 and the keep-alive: 59.8 W balanced, 89.6 W
 performance via the KDE applet, 91.2 W after Fn+P (PL1 75 W / PL2 115 W), measured
 after a reboot on Fedora 45 / 7.3.8.
 
