@@ -1,0 +1,13 @@
+#!/bin/sh
+set -e
+
+#DEBHELPER#
+
+# Load the freshly built module now (it is loaded at boot via modules-load.d); replace an
+# old one that is still loaded after an upgrade.
+if [ "$1" = configure ]; then
+    modprobe -r honor-fmbp-hwmon 2>/dev/null || true
+    modprobe honor-fmbp-hwmon 2>/dev/null || true
+fi
+
+exit 0

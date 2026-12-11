@@ -19,9 +19,10 @@ table during installation:
 - **Ventoy (kxygk):** put the ISO and `dsdt.aml` on a Ventoy stick. In the GRUB editor
   (`e`), add `acpi (hd0,msdos1)/dsdt.aml` as the first line. Find the device with `ls`
   or Tab completion.
-- **Remastered ISO:** drphilth's
-  [`iso/build-install-iso.sh`](https://github.com/drphilth/honor-magicbook-pro-14-ubuntu/tree/main/iso)
-  (Ubuntu) bakes the table into the installer. kxygk described the manual `xorriso`
+- **Remastered ISO (Ubuntu):** drphilth's
+  [`packaging/debian/iso/build-install-iso.sh`](../../packaging/debian/iso/) bakes the
+  table into the installer and can install the packages into the new system before the
+  first reboot ([ubuntu.md](ubuntu.md#3-fresh-install-from-a-remastered-iso)). kxygk described the manual `xorriso`
   route in #13.
 
 After the installation, boot the new system the same way once (GRUB `acpi` line), then

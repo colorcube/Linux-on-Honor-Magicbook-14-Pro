@@ -1,0 +1,129 @@
+Source: honor-fmbp
+Section: kernel
+Priority: optional
+Maintainer: Philip Walsh <packages@drphilth.com>
+Build-Depends: debhelper-compat (= 13), dh-dkms
+Standards-Version: 4.7.0
+Rules-Requires-Root: no
+Homepage: https://github.com/colorcube/Linux-on-Honor-Magicbook-14-Pro
+Vcs-Browser: https://github.com/colorcube/Linux-on-Honor-Magicbook-14-Pro
+Vcs-Git: https://github.com/colorcube/Linux-on-Honor-Magicbook-14-Pro.git
+
+Package: honor-magicbook-pro-14
+Architecture: all
+Depends: honor-fmbp-dsdt (= ${binary:Version}),
+         honor-fmbp-udev (= ${binary:Version}),
+         honor-fmbp-battery (= ${binary:Version}),
+         honor-fmbp-tools (= ${binary:Version}),
+         honor-fmbp-hwmon-dkms (= ${binary:Version}),
+         honor-fmbp-kbdlight-dkms (= ${binary:Version}),
+         huawei-wmi-fmbp-dkms (= ${binary:Version}),
+         firmware-sof-signed,
+         ${misc:Depends}
+Recommends: libpam-fprintd,
+            honor-fmbp-libfprint-sdcp,
+            gnome-shell-extension-manager
+Suggests: honor-fmbp-perf
+Description: HONOR MagicBook Pro 14 2025 (FMB-P) support (metapackage)
+ Installs everything needed to run Debian or Ubuntu on the HONOR MagicBook
+ Pro 14 2025 (FMB-P): the corrected boot-critical DSDT, udev/hwdb quirks,
+ the charge-limit service, the fan, keyboard backlight and Fn-key drivers
+ and the diagnostic tools. It also pulls in the Intel SOF audio firmware
+ (firmware-sof-signed) that this machine's DSP audio needs.
+ .
+ The libfprint build for both fingerprint sensor variants (EgisTec ET171
+ and FPC 10a5:9924, honor-fmbp-libfprint-sdcp) is recommended and comes from
+ ppa:drphilth/honor-fmbp. Extension Manager is
+ recommended for installing the battery-charge-limit Quick Settings panel.
+
+Package: honor-fmbp-dsdt
+Architecture: all
+Depends: initramfs-tools | dracut, cpio, ${misc:Depends}
+Description: HONOR MagicBook Pro 14 (FMB-P) corrected ACPI DSDT (boot-critical)
+ The FMB-P firmware DSDT aborts at load time (NFC0/GNUM), which breaks the
+ touchpad, battery and thermal information and USB-C and can hide the NVMe
+ drive; the same table never powers the touchscreen. This package ships a
+ corrected DSDT (OEM revision bumped so the kernel accepts it) and adds it to
+ the initramfs as an early ACPI table override (CONFIG_ACPI_TABLE_UPGRADE).
+ .
+ It works with whichever initramfs generator is already installed: an
+ initramfs-tools hook and a dracut configuration are both shipped and only
+ the active generator uses its own. Installing it never swaps generators or
+ needs the network.
+ .
+ The FMB-P ships in two BIOS variants (global and Chinese) whose DSDTs differ
+ in their NVS base addresses. Both tables are included and
+ honor-fmbp-dsdt-select picks the one matching the firmware. On other
+ machines nothing is applied. Secure Boot should be disabled.
+
+Package: honor-fmbp-udev
+Architecture: all
+Depends: udev, ${misc:Depends}
+Breaks: honor-fmbp-config (<< 1.0.8~)
+Replaces: honor-fmbp-config (<< 1.0.8~)
+Description: HONOR MagicBook Pro 14 (FMB-P) udev/hwdb quirks
+ udev rules and hwdb entries for the FMB-P:
+  * stop the touchpad's ghost brightness and mic-mute keys;
+  * silence the meaningless EC scancodes e078 and f8 sent with Fn hotkeys;
+  * inhibit the FTSC1000 touchscreen's bogus second HID collection, which
+    spams KEY_MICMUTE while the panel is touched;
+  * let group "input" toggle the touchscreen (honor-fmbp-touchscreen-toggle).
+
+Package: honor-fmbp-battery
+Architecture: all
+Depends: ${misc:Depends}
+Recommends: dconf-cli
+Breaks: honor-fmbp-config (<< 1.0.8~)
+Replaces: honor-fmbp-config (<< 1.0.8~)
+Description: HONOR MagicBook Pro 14 (FMB-P) charge-limit service
+ honor-fmbp-battery.service applies the charge threshold from
+ /etc/default/honor-fmbp-battery at boot (the EC forgets it). The EC only
+ enforces the OEM presets 40 70, 70 90 and 95 100; the default is 70 90.
+ .
+ A dconf default also aligns the presets of the GNOME "Battery Health
+ Charging" extension with these ranges.
+
+Package: honor-fmbp-tools
+Architecture: all
+Depends: ${misc:Depends}
+Recommends: pkexec | policykit-1
+Breaks: honor-fmbp-config (<< 1.0.8~)
+Replaces: honor-fmbp-config (<< 1.0.8~)
+Description: HONOR MagicBook Pro 14 (FMB-P) diagnostic tools
+ honor-fmbp-diag (status report for bug reports), honor-fmbp-battery-probe
+ and honor-fmbp-touchscreen-toggle (rootless touchscreen on/off, --power for
+ a real power toggle through the DSDT PowerResource).
+
+Package: honor-fmbp-hwmon-dkms
+Architecture: all
+Depends: ${misc:Depends}
+Description: HONOR MagicBook Pro 14 (FMB-P) fan tachometer hwmon driver (DKMS)
+ Reads the two fan speeds from EC RAM and exposes them as a standard hwmon
+ device, so sensors and desktop monitors show the fan RPM. Read-only: the EC
+ keeps controlling the fans. The module only binds on HONOR FMB-P hardware.
+
+Package: honor-fmbp-kbdlight-dkms
+Architecture: all
+Depends: ${misc:Depends}
+Description: HONOR MagicBook Pro 14 (FMB-P) keyboard backlight driver (DKMS)
+ Drives the keyboard backlight through the EC and registers it as the LED
+ huawei::kbd_backlight, so GNOME, KDE and UPower control it natively and
+ follow Fn+Space. The module only binds on HONOR FMB-P hardware.
+
+Package: huawei-wmi-fmbp-dkms
+Architecture: all
+Depends: ${misc:Depends}
+Description: huawei-wmi with the HONOR MagicBook Pro 14 (FMB-P) hotkey map (DKMS)
+ The kernel's huawei-wmi driver plus the FMB-P hotkey codes (touchpad toggle,
+ camera, Fn+P, Fn+R, keyboard backlight). Overrides the in-tree module.
+
+Package: honor-fmbp-config
+Architecture: all
+Section: oldlibs
+Depends: honor-fmbp-udev (= ${binary:Version}),
+         honor-fmbp-battery (= ${binary:Version}),
+         honor-fmbp-tools (= ${binary:Version}),
+         ${misc:Depends}
+Description: transitional package for honor-fmbp-udev, -battery and -tools
+ honor-fmbp-config was split into honor-fmbp-udev, honor-fmbp-battery and
+ honor-fmbp-tools. This package can be removed safely.

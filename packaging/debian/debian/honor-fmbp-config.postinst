@@ -1,0 +1,18 @@
+#!/bin/sh
+set -e
+
+# Up to 1.0.5 the charge-limit unit was honor-battery-thresholds.service (now
+# honor-fmbp-battery.service in honor-fmbp-battery). Drop its stale enablement.
+if [ "$1" = configure ] && dpkg --compare-versions "$2" lt 1.0.8~ &&
+   [ ! -e /usr/lib/systemd/system/honor-battery-thresholds.service ]; then
+    if command -v deb-systemd-helper >/dev/null 2>&1; then
+        deb-systemd-helper purge honor-battery-thresholds.service >/dev/null 2>&1 || true
+    fi
+    if [ -d /run/systemd/system ]; then
+        systemctl daemon-reload >/dev/null 2>&1 || true
+    fi
+fi
+
+#DEBHELPER#
+
+exit 0

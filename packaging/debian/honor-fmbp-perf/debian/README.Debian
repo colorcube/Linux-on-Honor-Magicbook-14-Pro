@@ -1,0 +1,49 @@
+honor-fmbp-perf — High Performance Mode for the HONOR MagicBook Pro 14 (FMB-P)
+=============================================================================
+
+This is yhshzh's honor-fmbp-perf v0.1.4 (https://github.com/yhshzh/honor-fmbp-perf),
+packaged unmodified (the unit only gets the Debian path of honor-perfd).
+Upstream's README is README.md in this directory; the analysis behind it is
+colorcube/Linux-on-Honor-Magicbook-14-Pro#27.
+
+Why
+---
+Without help the EC clamps CPU package power to 50 W: Windows' Intel DTT sends a
+keep-alive ("imok") that Linux does not, and thermald ignores the firmware's
+separate PL2 policy. The daemon sends the keep-alive while thermald.service is
+active (so the EC failsafe returns if thermald stops), sets PL2 from the
+firmware's DTT DataVault, and switches the EC between Smart Mode and High
+Performance. Measured on a Core Ultra 9 285H under full load on AC:
+
+  without the daemon       50 W
+  Smart Mode               80 W  (PL1 65 / PL2 80 W)
+  High Performance         93 W  (PL1 75 / PL2 115 W)
+
+Usage
+-----
+  honor-perf status | high | balanced | toggle | auto
+
+No sudo needed from the active local desktop session. Fn+P switches modes as
+well; High Performance needs AC power and at least 20 % battery. Settings
+(automatic High Performance on AC, notifications, EPP, keep-alive interval) are
+in /etc/default/honor-perf; restart the service after editing it.
+
+Requirements
+------------
+- Kernel lockdown off, i.e. Secure Boot disabled. The daemon switches modes
+  through huawei-wmi's debugfs files, which lockdown refuses; the daemon then
+  exits at startup with an error naming Secure Boot (`systemctl status honor-perf`,
+  `journalctl -u honor-perf`) and is not restarted. On hardware other than the
+  FMB-P it exits the same way (override: HONOR_PERF_IGNORE_DMI=1 in
+  /etc/default/honor-perf).
+  Check with `cat /sys/kernel/security/lockdown` ([none] is needed).
+- thermald running with --adaptive (Ubuntu's thermald.service does this).
+- huawei-wmi. With huawei-wmi-fmbp-dkms (pulled in by honor-magicbook-pro-14),
+  Fn+P events no longer reach the kernel log, so mode changes are picked up by
+  the 2-second poll instead and the instant "mode rejected" notice is missing.
+
+The service only starts on HONOR FMB-P hardware.
+
+This is an interim solution: a huawei-wmi platform_profile series (Fuwei Xie) is
+under review upstream, and thermald accepted the keep-alive handling
+(intel/thermal_daemon#627). Once both are released this package can go.
