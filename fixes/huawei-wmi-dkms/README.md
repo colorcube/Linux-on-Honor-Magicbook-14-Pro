@@ -59,10 +59,10 @@ powerprofilesctl set performance                  # or the desktop's power mode 
 The 50 W clamp is a separate problem: lifting it still needs the DTT keep-alive from
 [honor-fmbp-perf](../../docs/hardware/performance.md) (or a thermald with
 intel/thermal_daemon#627). honor-fmbp-perf also switches the EC mode itself. With this
-driver it needs [yhshzh/honor-fmbp-perf#5](https://github.com/yhshzh/honor-fmbp-perf/pull/5)
-(the series changes the debugfs `call` output; the honor-fmbp-perf package carries the
-fix), and `platform_profile` may show the previous mode after `honor-perf high|balanced`
-until the EC reports the next mode change.
+driver it needs 0.1.4 or later, which reads the series' new debugfs `call` output
+([yhshzh/honor-fmbp-perf#5](https://github.com/yhshzh/honor-fmbp-perf/pull/5)), and
+`platform_profile` may show the previous mode after `honor-perf high|balanced` until the
+EC reports the next mode change.
 
 ## Regenerate
 
