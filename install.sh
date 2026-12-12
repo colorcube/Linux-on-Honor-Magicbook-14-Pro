@@ -23,7 +23,7 @@
 #   --dsdt-source auto|own|prebuilt   auto (default): build from this machine's firmware
 #                 table if it is unmodified, otherwise use the prebuilt table for the SKU
 #   --yes          don't ask        --skip-deps   don't install packages
-#   --force        skip the DMI check (for testing only)
+#   --force        skip the DMI and installed-package checks (for testing only)
 #
 # Tested: Fedora 44 (dracut). Arch (mkinitcpio) and Debian/Ubuntu (initramfs-tools)
 # paths are best-effort; please report results.
@@ -69,6 +69,23 @@ detect_platform() {
     elif command -v update-initramfs >/dev/null; then INITRAMFS=initramfs-tools
     else INITRAMFS=none; fi
     [[ $PKG = dnf ]] || warn "only Fedora is verified on hardware; $PKG/$INITRAMFS is best-effort"
+    local pkgs; pkgs=$(packaged | tr '\n' ' ' || true)  # rpm/pacman exit 1 for missing packages
+    if [[ -n $pkgs ]]; then
+        # this script writes (and removes) the same DKMS sources, DSDT and configs the packages own
+        [[ $FORCE = 1 ]] || die "the distribution packages are installed (${pkgs% }); don't combine them with install.sh. Use the package manager, or --force."
+        warn "distribution packages installed (${pkgs% }), continuing because of --force"
+    fi
+}
+
+packaged() { # installed packages built from this repository
+    local names="honor-magicbook-pro-14 honor-fmbp-dsdt honor-fmbp-udev honor-fmbp-battery honor-fmbp-tools
+                 honor-fmbp-hwmon-dkms honor-fmbp-kbdlight-dkms huawei-wmi-fmbp-dkms"
+    # shellcheck disable=SC2086  # one argument per package
+    case $PKG in
+    dnf)    rpm -q --qf '%{NAME}\n' $names 2>/dev/null | grep -v ' ' ;;
+    pacman) pacman -Qq $names 2>/dev/null ;;
+    apt)    dpkg-query -W -f '${db:Status-Abbrev} ${Package}\n' $names 2>/dev/null | awk '$1 ~ /^[ih]i/ {print $2}' ;;
+    esac
 }
 
 secure_boot_on() {
