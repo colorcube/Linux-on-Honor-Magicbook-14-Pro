@@ -294,7 +294,11 @@ battery_mode() { # EC charge mode via the read-only WMI query \GBCM: 0 = not arm
     mountpoint -q /sys/kernel/debug || mount -t debugfs none /sys/kernel/debug 2>/dev/null || return 1
     [[ -w $d/arg ]] || return 1
     printf 0x1603 > $d/arg
-    cat $d/call 2>/dev/null | tr -d ' \n' | sed -n 's/.*},{0x[0-9a-f]*,0x\([0-9a-f]*\),.*/\1/p'
+    # reply: 4 reserved bytes, status, mode. huawei-wmi prints it as [{4 bytes},{status,mode,...}],
+    # or as one flat {4 bytes,status,mode,...} (kernel 7.3 source with the platform_profile series)
+    cat $d/call 2>/dev/null | tr -d ' \n' |
+        sed -n -e 's/.*},{0x[0-9a-f]*,0x\([0-9a-f]*\),.*/\1/p' -e t \
+               -e 's/^[^{]*{\(0x[0-9a-f]*,\)\{5\}0x\([0-9a-f]*\).*/\2/p'
 }
 battery_install() {
     log "Installing battery charge-limit service"
@@ -308,7 +312,11 @@ battery_install() {
     sleep 2
     local m; m=$(battery_mode || true)
     case $m in
-    "")     warn "could not read the EC charge mode (huawei-wmi debugfs missing)" ;;
+    "")     if [[ -w /sys/kernel/debug/huawei-wmi/arg ]]; then
+                warn "could not read the EC charge mode (unexpected huawei-wmi reply)"
+            else
+                warn "could not read the EC charge mode (huawei-wmi debugfs missing; lockdown/Secure Boot?)"
+            fi ;;
     00|0)   warn "EC did NOT arm the limit: only 40 70, 70 90 and 95 100 are enforced (edit /etc/default/honor-fmbp-battery)" ;;
     *)      log "EC armed the charge limit (mode $m)" ;;
     esac
