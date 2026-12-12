@@ -13,7 +13,8 @@
 #   sudo dsdt/build.sh                      # use THIS machine's firmware DSDT (must be stock)
 #   dsdt/build.sh --table path/to/DSDT      # a raw stock table (acpidump -b / sysfs copy)
 #   dsdt/build.sh --dsl path/to/stock.dsl   # a stock disassembly (e.g. denis-bb original/)
-#   options: --out DIR (default dsdt/out)  --no-touchscreen  --no-chinese
+#   options: --out DIR (default dsdt/out in a checkout, ./dsdt-out for an installed copy)
+#            --no-touchscreen  --no-chinese
 #
 # Output (in --out):
 #   dsdt.<sku>.aml        corrected table for the detected SKU (global|chinese)
@@ -26,7 +27,8 @@
 set -euo pipefail
 
 HERE=$(cd "$(dirname "$0")" && pwd)
-OUT="$HERE/out"
+# an installed copy (e.g. /usr/share/honor-fmbp/dsdt) must not write into its package dir
+case $HERE in /usr/*) OUT="$PWD/dsdt-out" ;; *) OUT="$HERE/out" ;; esac
 IASL=${IASL:-iasl}
 IN_TABLE="" IN_DSL="" TOUCHSCREEN=1 CHINESE=1
 
@@ -139,4 +141,4 @@ fi
 
 log "done:"
 ls -l "$OUT"/*.aml | awk '{print "   " $NF " (" $5 " bytes)"}'
-log "review $OUT/fix.patch, then install with tools/install.sh --only dsdt (or see dsdt/README.md)"
+log "review $OUT/fix.patch, then install it with ./install.sh --only dsdt from the repository (or see dsdt/README.md)"
