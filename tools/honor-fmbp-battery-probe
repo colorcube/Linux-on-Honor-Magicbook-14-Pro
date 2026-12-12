@@ -5,7 +5,7 @@
 # thresholds) and \GBCM (0x1603, charge mode = EC 0x85) after each threshold pair.
 # Preset pairs should arm mode 1/2/3, non-preset pairs should leave mode 0 (issue #10).
 # Only the normal sysfs threshold file is written; the WMI calls are read-only (GET).
-# ~10 min, restores "0 100".
+# ~10 min, then restores the thresholds that were set before.
 set -u
 [ "$EUID" = 0 ] || { echo "run with sudo"; exit 1; }
 T=/sys/devices/platform/huawei-wmi/charge_control_thresholds
@@ -16,7 +16,8 @@ mountpoint -q /sys/kernel/debug || mount -t debugfs none /sys/kernel/debug
 [ -w $D/arg ] || { echo "no $D (huawei-wmi debugfs missing)"; exit 1; }
 wmi_get() { printf '%s' "$1" > $D/arg; cat $D/call 2>&1 | tr -s ' \n' ' ' | cut -c1-120; }
 
-trap 'echo "0 100" > $T; echo "restored 0 100" | tee -a "$OUT"' EXIT
+ORIG=$(cat $T 2>/dev/null || echo "0 100")
+trap 'echo "$ORIG" > $T; echo "restored $ORIG" | tee -a "$OUT"' EXIT
 echo "start: capacity=$(cat $B/capacity)% status=$(cat $B/status)" | tee "$OUT"
 echo "   GBTT: $(wmi_get 0x1103)" | tee -a "$OUT"
 echo "   GBCM: $(wmi_get 0x1603)" | tee -a "$OUT"
