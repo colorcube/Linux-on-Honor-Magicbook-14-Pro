@@ -6,9 +6,11 @@
 # honor-fmbp-diag — read-only status report for the HONOR MagicBook Pro 14 (FMB-P).
 #
 # Prints machine/firmware/kernel facts and the state of every known fix as
-# Markdown, ready to paste into a GitHub issue. Changes nothing on the system.
-# Run as root (sudo) for the complete picture (DSDT SKU, kernel log, initramfs contents);
-# without root the root-only checks are reported as "n/a (needs root)".
+# Markdown, ready to paste into a GitHub issue, with the problems it can detect
+# listed first. Changes nothing on the system.
+# Run as root (sudo) for the complete picture (DSDT SKU and revision, kernel log,
+# initramfs contents); without root the root-only checks are reported as
+# "n/a (needs root)".
 #
 #   tools/honor-fmbp-diag            # print report
 #   sudo tools/honor-fmbp-diag > report.md
@@ -18,6 +20,7 @@
 
 export LC_ALL=C
 ROOT=0; [[ $EUID -eq 0 ]] && ROOT=1
+KVER=$(uname -r)
 
 r()    { cat "$1" 2>/dev/null || echo "?"; }
 have() { command -v "$1" >/dev/null 2>&1; }
@@ -34,6 +37,9 @@ klog() {  # kernel log of the current boot
 }
 KLOG=$(klog)
 
+FINDINGS=()
+finding() { FINDINGS+=("$1"); }
+
 dsdt_sku() {
     local t=/sys/firmware/acpi/tables/DSDT hex
     [[ -r $t ]] || { needroot; return; }
@@ -43,16 +49,7 @@ dsdt_sku() {
     else echo "unknown (new BIOS variant?)"; fi
 }
 
-dsdt_info() {
-    # DSDT header: OEM revision is a LE u32 at offset 24
-    local t=/sys/firmware/acpi/tables/DSDT rev
-    if [[ -r $t ]]; then
-        rev=$(od -An -tu4 -j24 -N4 "$t" | tr -d ' ')
-        printf 'OEM rev 0x%02X (%s)' "$rev" "$( ((rev > 2)) && echo "patched/override" || echo "stock firmware")"
-    else
-        grep -m1 -o 'ACPI: DSDT .*' <<<"$KLOG" || needroot
-    fi
-}
+oem_rev() { od -An -tu4 -j24 -N4 "$1" 2>/dev/null | tr -d ' '; }  # LE u32 at offset 24
 
 secure_boot() {
     if have mokutil; then mokutil --sb-state 2>/dev/null | head -1
@@ -66,6 +63,18 @@ secure_boot() {
 
 lockdown() { sed -n 's/.*\[\(.*\)\].*/\1/p' /sys/kernel/security/lockdown 2>/dev/null | grep . || echo "?"; }
 
+bios_needs() {  # what the firmware's own DSDT does on this BIOS (docs/bios.md)
+    local v maj min
+    v=$(grep -o -m1 -E '[0-9]+\.[0-9]+' <<<"$BIOS")
+    [[ -n $v ]] || { echo "? (unknown BIOS version format)"; return; }
+    maj=${v%.*} min=${v#*.}
+    if (( maj > 1 || (maj == 1 && 10#$min >= 17) )); then
+        echo "stock DSDT loads; override only for the touchscreen"
+    else
+        echo "override required (stock DSDT aborts loading: touchpad, USB-C, battery, maybe NVMe)"
+    fi
+}
+
 SEL=/usr/lib/honor-fmbp/acpi/dsdt.aml
 [[ -e $SEL ]] || SEL=/usr/lib/initcpio/acpi_override/dsdt-prebuilt.aml   # Arch (--mkinitcpio)
 dsdt_selected() {  # honor-fmbp-dsdt-select's choice (a copy of one of the shipped tables)
@@ -77,9 +86,24 @@ dsdt_selected() {  # honor-fmbp-dsdt-select's choice (a copy of one of the shipp
     echo "\`$SEL\` (not a shipped table)"
 }
 
+dsdt_override() {  # compare the running table's OEM revision with the selected one
+    if [[ -z $LIVE_REV ]]; then
+        grep -m1 -o 'ACPI: DSDT .*' <<<"$KLOG" || needroot
+    elif [[ -z $SEL_REV ]]; then
+        printf 'running rev 0x%02X, no table selected (%s)' "$LIVE_REV" \
+            "$( ((LIVE_REV > 2)) && echo "another override" || echo "stock firmware")"
+    elif ((LIVE_REV == SEL_REV)); then
+        printf 'active (running rev 0x%02X = selected)' "$LIVE_REV"
+    elif ((LIVE_REV < SEL_REV)); then
+        printf 'NOT active (running rev 0x%02X, selected 0x%02X)' "$LIVE_REV" "$SEL_REV"
+    else
+        printf 'other table active (running rev 0x%02X > selected 0x%02X)' "$LIVE_REV" "$SEL_REV"
+    fi
+}
+
 initrd_dsdt() {  # is kernel/firmware/acpi/dsdt.aml in the running kernel's initramfs?
     local img out
-    for img in /boot/initrd.img-"$(uname -r)" /boot/initramfs-"$(uname -r)".img; do [[ -e $img ]] && break; done
+    for img in /boot/initrd.img-"$KVER" /boot/initramfs-"$KVER".img; do [[ -e $img ]] && break; done
     [[ -e $img ]] || { echo "? (initramfs not found)"; return; }
     [[ -r $img ]] || { needroot; return; }
     if have lsinitramfs; then out=$(timeout 60 lsinitramfs "$img" 2>/dev/null)
@@ -104,10 +128,10 @@ grub_override() {  # a GRUB-loaded DSDT shadows the initramfs one if its OEM rev
     grep -sq -E "^[[:space:]]*GRUB_EARLY_INITRD_LINUX_CUSTOM=[\"']?[^\"'[:space:]]" /etc/default/grub /etc/default/grub.d/*.cfg \
         && hits+="GRUB_EARLY_INITRD_LINUX_CUSTOM set; "
     [[ -e /boot/dsdt.aml ]] && hits+="/boot/dsdt.aml exists; "
-    echo "${hits:-none}"
+    hits=${hits%; }; echo "${hits:-none}"
 }
 
-input_dev() { # name -> "present (inhibited=X)" / "absent"
+input_dev() { # name -> "present, inhibited=X" / "absent"
     local n d found=0
     for d in /sys/class/input/input*; do
         n=$(r "$d/name")
@@ -118,7 +142,51 @@ input_dev() { # name -> "present (inhibited=X)" / "absent"
     ((found)) || echo absent
 }
 
-mod() { lsmod 2>/dev/null | awk -v m="$1" '$1==m{print "loaded"; f=1} END{if(!f) print "not loaded"}'; }
+mod() { # module -> where the loaded copy comes from
+    local m=$1 f src
+    if ! grep -q "^$m " /proc/modules; then
+        [[ -d /sys/module/$m ]] && [[ $(modinfo -n "$m" 2>/dev/null) == "(builtin)" ]] \
+            && echo "built in" || echo "not loaded"
+        return
+    fi
+    f=$(modinfo -n "$m" 2>/dev/null)
+    case $f in
+        */updates/*|*/extra/*) src="DKMS" ;;
+        */kernel/*) src="kernel" ;;
+        *) src="?" ;;
+    esac
+    # shellcheck disable=SC2016  # literal backticks (Markdown code)
+    printf 'loaded, %s (`%s`)' "$src" "${f#*/modules/"$KVER"/}"
+    # srcversion differs when the module on disk was rebuilt after it was loaded
+    local live disk
+    live=$(cat "/sys/module/$m/srcversion" 2>/dev/null) disk=$(modinfo -F srcversion "$m" 2>/dev/null)
+    [[ -n $live && -n $disk && $live != "$disk" ]] && printf ', loaded copy differs from the file on disk'
+    return 0
+}
+
+usb_fingerprint() {  # FPC (10a5) / EgisTec (1c7a) sensor, from sysfs (lsusb may be missing)
+    local d v
+    for d in /sys/bus/usb/devices/*; do
+        v=$(cat "$d/idVendor" 2>/dev/null) || continue
+        case $v in 10a5|1c7a)
+            echo "ID $v:$(r "$d/idProduct") $(cat "$d/manufacturer" "$d/product" 2>/dev/null | tr '\n' ' ')"
+            return ;;
+        esac
+    done
+    echo "none found"
+}
+
+watts() { awk '{printf "%.0f W", $1 / 1e6}' "$1" 2>/dev/null || echo "?"; }
+rapl() {  # PL1 / PL2 of a RAPL package zone
+    [[ -d $1 ]] || { echo absent; return; }
+    echo "$(watts "$1/constraint_0_power_limit_uw") / $(watts "$1/constraint_1_power_limit_uw")"
+}
+
+platform_profiles() {  # registered platform_profile handlers (class since 6.14)
+    local d out=""
+    for d in /sys/class/platform-profile/*; do [[ -e $d/name ]] && out+="$(r "$d/name") "; done
+    out=${out% }; echo "${out:-none}"
+}
 
 pkgvers() { # "name version" for each installed package of "$@", one package-manager call
     if have dpkg-query && dpkg-query -W dpkg >/dev/null 2>&1; then
@@ -150,9 +218,114 @@ report_panel_edid() {
     (( found )) || row 'Internal panel EDID' 'no eDP connector found'
 }
 
+# ---- facts used by several sections and by the findings ----
+
+BIOS=$(r /sys/class/dmi/id/bios_version)
+LOCK=$(lockdown)
+LIVE_REV=""; [[ -r /sys/firmware/acpi/tables/DSDT ]] && LIVE_REV=$(oem_rev /sys/firmware/acpi/tables/DSDT)
+SEL_REV="";  [[ -e $SEL ]] && SEL_REV=$(oem_rev "$SEL")
+SELECTED=$(dsdt_selected)
+INITRD=$(initrd_dsdt)
+GRUB=$(grub_override)
+BIOS_NEEDS=$(bios_needs)
+TS_GHOST=$(input_dev 'FTSC1000:00 2808:5662 UNKNOWN')
+
+BAT="" AC=""  # first system battery / mains supply (HID devices report scope=Device)
+for p in /sys/class/power_supply/*; do
+    [[ $(r "$p/scope") == Device ]] && continue
+    case $(r "$p/type") in
+        Battery) [[ -n $BAT ]] || BAT=$p ;;
+        Mains)   [[ -n $AC ]] || AC=$p ;;
+    esac
+done
+
+declare -A MOD
+for m in huawei_wmi honor_fmbp_hwmon honor_fmbp_kbdlight acpi_call hid_multitouch i2c_hid_acpi; do
+    MOD[$m]=$(mod "$m")
+done
+DKMS_OURS=""
+if have dkms; then
+    DKMS_OURS=$(dkms status 2>/dev/null | grep -E '^(honor-fmbp-hwmon|honor-fmbp-kbdlight|huawei-wmi-fmbp)[/,]')
+fi
+
+declare -A PKG
+while read -r n v; do PKG[$n]=$v; done < <(pkgvers \
+    honor-magicbook-pro-14 honor-fmbp-dsdt honor-fmbp-udev honor-fmbp-battery honor-fmbp-tools \
+    honor-fmbp-hwmon-dkms honor-fmbp-kbdlight-dkms huawei-wmi-fmbp-dkms honor-fmbp-perf \
+    honor-fmbp-config honor-fmbp-archive-keyring honor-fmbp-libfprint-sdcp \
+    libfprint libfprint-2-2 fprintd firmware-sof-signed thermald power-profiles-daemon tuned-ppd \
+    dracut initramfs-tools)
+
+PERF_UNIT=$(systemctl is-active honor-perf.service 2>/dev/null)
+THERMALD_ARGS=""
+if pid=$(pidof -s thermald 2>/dev/null); then
+    THERMALD_ARGS=$(tr '\0' ' ' <"/proc/$pid/cmdline" 2>/dev/null)
+fi
+S0IX=/sys/devices/system/cpu/cpuidle/low_power_idle_system_residency_us
+SUSPENDS=$(r /sys/power/suspend_stats/success)
+
+# ---- findings: problems the facts above show ----
+
+if [[ -n $SEL_REV && -n $LIVE_REV ]] && ((LIVE_REV < SEL_REV)); then
+    hint=""
+    [[ $LOCK != none && $LOCK != "?" ]] && hint=" Kernel lockdown is on ($LOCK), which can refuse the override."
+    finding "$(printf 'The selected DSDT is not active (running rev 0x%02X, selected 0x%02X).' "$LIVE_REV" "$SEL_REV")$hint"
+fi
+[[ $SELECTED != none && $INITRD == no ]] &&
+    finding "The selected DSDT is not in the initramfs of $KVER: rebuild it (\`sudo honor-fmbp-dsdt-select\`, or update-initramfs / dracut / mkinitcpio)."
+[[ $GRUB != none ]] &&
+    finding "GRUB loads a DSDT of its own ($GRUB); it hides ours if its OEM revision is higher."
+if [[ $SELECTED == none && -n $LIVE_REV ]] && ((LIVE_REV <= 2)); then
+    case $BIOS_NEEDS in
+        "override required"*) finding "BIOS $BIOS needs the DSDT override, but none is installed (honor-fmbp-dsdt)." ;;
+        "stock DSDT loads"*)  finding "BIOS $BIOS: without the DSDT override the touchscreen is not powered (honor-fmbp-dsdt)." ;;
+    esac
+fi
+[[ $TS_GHOST == *inhibited=0 ]] &&
+    finding "The touchscreen's ghost device is not inhibited: the udev rule (honor-fmbp-udev) is missing or didn't run."
+for d in honor-fmbp-hwmon:honor_fmbp_hwmon honor-fmbp-kbdlight:honor_fmbp_kbdlight huawei-wmi-fmbp:huawei_wmi; do
+    pkg=${d%%:*} m=${d#*:}
+    grep -q "^${pkg}[/,]" <<<"$DKMS_OURS" || continue
+    grep "^${pkg}[/,]" <<<"$DKMS_OURS" | grep -F ", $KVER, " | grep -q installed ||
+        finding "DKMS module $pkg is not installed for the running kernel $KVER (kernel headers missing or build failed: \`dkms status\`)."
+    case ${MOD[$m]} in
+        "not loaded") finding "$m is not loaded although $pkg is installed with DKMS." ;;
+        *"loaded, kernel"*) finding "$m is the kernel's own copy, not the DKMS build of $pkg." ;;
+    esac
+    [[ ${MOD[$m]} == *differs* ]] &&
+        finding "The loaded $m is older than the file on disk: reboot (or reload the module)."
+done
+if [[ ${MOD[huawei_wmi]} == *DKMS* ]] && [[ $(printf '%s\n' 7.3 "${KVER%%-*}" | sort -V | head -1) == 7.3 ]] &&
+   [[ $(platform_profiles) != *huawei-wmi* ]]; then
+    finding "huawei-wmi (DKMS, kernel ≥ 7.3) registered no platform_profile: the desktop power mode can't switch the EC mode."
+fi
+if [[ -n ${PKG[honor-fmbp-perf]} || $PERF_UNIT == active ]]; then
+    [[ $LOCK != none && $LOCK != "?" ]] &&
+        finding "honor-fmbp-perf needs kernel lockdown off (Secure Boot disabled); lockdown is $LOCK."
+    if [[ -z $THERMALD_ARGS ]]; then
+        finding "thermald is not running: honor-fmbp-perf only sends the keep-alive while it runs, so the CPU stays at 50 W."
+    elif [[ $THERMALD_ARGS != *--adaptive* ]]; then
+        finding "thermald runs without --adaptive."
+    fi
+fi
+if [[ $SUSPENDS =~ ^[1-9] && -r $S0IX && $(r $S0IX) == 0 ]]; then
+    finding "Suspended $SUSPENDS time(s) this boot, but S0ix residency is 0: the machine doesn't reach its low-power idle state."
+fi
+
+# ---- report ----
+
 echo "## honor-fmbp-diag report"
 echo
 echo "_Generated $(date -u +%Y-%m-%dT%H:%MZ), root=${ROOT}_"
+echo
+echo "### Findings"
+echo
+if ((${#FINDINGS[@]})); then
+    printf -- '- %s\n' "${FINDINGS[@]}"
+else
+    echo "None detected."
+fi
+((ROOT)) || { echo; echo "_Run with sudo for the DSDT revision and initramfs checks._"; }
 echo
 echo "### Machine"
 echo
@@ -160,15 +333,15 @@ echo "| Item | Value |"
 echo "|---|---|"
 row Vendor/Product "$(r /sys/class/dmi/id/sys_vendor) / $(r /sys/class/dmi/id/product_name)"
 row "Version / SKU" "$(r /sys/class/dmi/id/product_version) / $(r /sys/class/dmi/id/product_sku)"
-row BIOS "$(r /sys/class/dmi/id/bios_version) ($(r /sys/class/dmi/id/bios_date))"
+row BIOS "$BIOS ($(r /sys/class/dmi/id/bios_date))"
+row "BIOS → DSDT" "$BIOS_NEEDS"
 row "BIOS SKU (from DSDT)" "$(dsdt_sku)"
 row CPU "$(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2- | sed 's/^ *//')"
 row RAM "$(awk '/MemTotal/ {printf "%.0f GiB", $2/1048576}' /proc/meminfo)"
 row Distro "$(. /etc/os-release 2>/dev/null; echo "${PRETTY_NAME:-?}")"
-row Kernel "$(uname -r)"
+row Kernel "$KVER"
 row Cmdline "\`$(sed -E 's/(root|rd\.luks\.[a-z]+|luks\.[a-z]+|resume|cryptdevice|cryptroot)=[^ ]*/\1=…/g; s/(PART)?UUID=[^ ]*/\1UUID=…/g' /proc/cmdline)\`"
-row "Secure Boot / lockdown" "$(secure_boot) / $(lockdown)"
-row DSDT "$(dsdt_info)"
+row "Secure Boot / lockdown" "$(secure_boot) / $LOCK"
 row "DSDT table upgrade" "$(grep -m1 -o 'Table Upgrade: override.*' <<<"$KLOG" || echo 'none logged (GRUB acpi or no override)')"
 row "ACPI errors (boot)" "$(grep -c -E 'ACPI (BIOS )?Error|AE_NOT_FOUND|AE_ALREADY_EXISTS' <<<"$KLOG")"
 
@@ -177,11 +350,12 @@ echo "### DSDT override (honor-fmbp-dsdt)"
 echo
 echo "| Item | State |"
 echo "|---|---|"
-row "Selected variant" "$(dsdt_selected)"
+row "Selected variant" "$SELECTED"
+row "Override" "$(dsdt_override)"
 row "dsdt-force" "$( [[ -e /etc/honor-fmbp/dsdt-force ]] && echo "\`$(tr -d '[:space:]' </etc/honor-fmbp/dsdt-force)\`" || echo "not set")"
 row "initramfs generator" "$(initramfs_generator)"
-row "DSDT in current initramfs" "$(initrd_dsdt)"
-row "GRUB-loaded DSDT" "$(grub_override)"
+row "DSDT in current initramfs" "$INITRD"
+row "GRUB-loaded DSDT" "$GRUB"
 
 echo
 echo "### Devices"
@@ -191,10 +365,9 @@ echo "|---|---|"
 row "Touchpad GXT7863" "$(input_dev 'GXT7863:00 27C6:01E0 Touchpad')"
 row "Touchpad ghost (UNKNOWN)" "$(input_dev 'GXT7863:00 27C6:01E0 UNKNOWN')"
 row "Touchscreen FTSC1000" "$(input_dev 'FTSC1000:00 2808:5662')"
-row "Touchscreen ghost (UNKNOWN)" "$(input_dev 'FTSC1000:00 2808:5662 UNKNOWN')"
+row "Touchscreen ghost (UNKNOWN)" "$TS_GHOST"
 row "i2c_hid_acpi bound" "$(names '/sys/bus/i2c/drivers/i2c_hid_acpi/i2c-*')"
-fp=$(lsusb 2>/dev/null | grep -o -i -E 'ID (10a5|1c7a):[0-9a-f]{4}.*' | head -1)
-row "Fingerprint sensor" "${fp:-none found}"
+row "Fingerprint sensor" "$(usb_fingerprint)"
 row "NVMe" "$(names '/sys/class/nvme/*')"
 row "Wi-Fi" "$(names '/sys/class/net/wl*')"
 row "Unknown-key msgs (boot)" "$(grep -c 'Unknown key pressed' <<<"$KLOG")"
@@ -203,14 +376,37 @@ row "kbd backlight LED" "$(names '/sys/class/leds/*kbd*')"
 row "Fan hwmon" "$(for h in /sys/class/hwmon/hwmon*; do [[ -e $h/fan1_input ]] && echo "$(r "$h/name"): $(r "$h/fan1_input")/$(r "$h/fan2_input") RPM"; done)"
 
 echo
+echo "### Performance"
+echo
+echo "| Item | State |"
+echo "|---|---|"
+row "platform_profile" "$(r /sys/firmware/acpi/platform_profile) (choices: $(r /sys/firmware/acpi/platform_profile_choices); handlers: $(platform_profiles))"
+row "Power profile services" "$(for s in power-profiles-daemon tuned-ppd; do printf '%s %s; ' "$s" "$(systemctl is-active "$s" 2>/dev/null)"; done)"
+row "thermald" "${THERMALD_ARGS:-not running}"
+perf=$PERF_UNIT
+[[ $PERF_UNIT == active ]] && have honor-perf && perf+=": $(timeout 3 honor-perf status 2>&1 | head -1)"
+row "honor-perf" "${perf:-?}"
+row "RAPL PL1 / PL2 (MSR)" "$(rapl /sys/class/powercap/intel-rapl:0)"
+row "RAPL PL1 / PL2 (MMIO)" "$(rapl /sys/class/powercap/intel-rapl-mmio:0)"
+row "cpufreq driver / EPP" "$(r /sys/devices/system/cpu/cpu0/cpufreq/scaling_driver) / $(r /sys/devices/system/cpu/cpu0/cpufreq/energy_performance_preference)"
+
+echo
+echo "### Sleep"
+echo
+echo "| Item | State |"
+echo "|---|---|"
+row "mem_sleep" "$(r /sys/power/mem_sleep)"
+row "Suspends this boot (ok / failed)" "$SUSPENDS / $(r /sys/power/suspend_stats/fail)"
+row "S0ix residency" "$(awk '{printf "%.1f s", $1 / 1e6}' $S0IX 2>/dev/null || echo "?")"
+
+echo
 echo "### Battery"
 echo
 echo "| Item | Value |"
 echo "|---|---|"
-B=/sys/class/power_supply/BAT0
-row "Status / capacity" "$(r $B/status) / $(r $B/capacity)%"
-row "AC online" "$(r /sys/class/power_supply/ADP1/online)"
-row "Thresholds (BAT0 start/end)" "$(r $B/charge_control_start_threshold) / $(r $B/charge_control_end_threshold)"
+row "Status / capacity (${BAT##*/})" "$(r "$BAT/status") / $(r "$BAT/capacity")%"
+row "AC online (${AC##*/})" "$(r "$AC/online")"
+row "Thresholds (start/end)" "$(r "$BAT/charge_control_start_threshold") / $(r "$BAT/charge_control_end_threshold")"
 row "huawei-wmi thresholds" "$(r /sys/devices/platform/huawei-wmi/charge_control_thresholds)"
 row "configured (/etc/default/honor-fmbp-battery)" "$(sed -n 's/^BATTERY_THRESHOLD=//p' /etc/default/honor-fmbp-battery 2>/dev/null | tr -d '"' | tail -1)"
 
@@ -220,17 +416,12 @@ echo
 echo "| Item | State |"
 echo "|---|---|"
 for m in huawei_wmi honor_fmbp_hwmon honor_fmbp_kbdlight acpi_call hid_multitouch i2c_hid_acpi; do
-    row "module $m" "$(mod $m)"
+    row "module $m" "${MOD[$m]}"
 done
-if have dkms; then row "dkms" "$(dkms status 2>/dev/null | tr '\n' ';')"; fi
+while read -r l; do [[ -n $l ]] && row "dkms ${l%%[/,]*}" "${l#*[/,]}"; done <<<"$DKMS_OURS"
 report_panel_edid
 # honor-fmbp-config and honor-fmbp-archive-keyring: left over from drphilth's 1.0.x packages
-while read -r n v; do row "pkg $n" "$n $v"; done < <(pkgvers \
-    honor-magicbook-pro-14 honor-fmbp-dsdt honor-fmbp-udev honor-fmbp-battery honor-fmbp-tools \
-    honor-fmbp-hwmon-dkms honor-fmbp-kbdlight-dkms huawei-wmi-fmbp-dkms honor-fmbp-perf \
-    honor-fmbp-config honor-fmbp-archive-keyring honor-fmbp-libfprint-sdcp \
-    libfprint libfprint-2-2 fprintd firmware-sof-signed thermald power-profiles-daemon tuned-ppd \
-    dracut initramfs-tools)
+for n in "${!PKG[@]}"; do row "pkg $n" "$n ${PKG[$n]}"; done | sort
 for f in /etc/udev/rules.d/*honor* /etc/udev/rules.d/*touchpad* /etc/udev/rules.d/*gxt* \
          /etc/udev/hwdb.d/*honor* /etc/udev/hwdb.d/*huawei* /etc/udev/hwdb.d/*gxt* \
          /usr/lib/udev/rules.d/*honor* /usr/lib/udev/hwdb.d/*honor* \
