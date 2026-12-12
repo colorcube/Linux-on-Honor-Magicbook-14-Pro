@@ -15,6 +15,7 @@ License:        GPL-2.0-or-later AND GPL-2.0-only AND CC-BY-4.0 AND LicenseRef-O
 URL:            https://github.com/colorcube/Linux-on-Honor-Magicbook-14-Pro
 Source0:        %{url}/archive/v%{version}/%{name}-%{version}.tar.gz
 BuildArch:      noarch
+BuildRequires:  make
 BuildRequires:  systemd-rpm-macros
 
 %description
@@ -115,40 +116,22 @@ camera, Fn+P, Fn+R, keyboard backlight). Overrides the in-tree module.
 # nothing to build: DKMS builds the modules on the target, the DSDT is prebuilt
 
 %install
+# files shared with the other packages: Makefile in the repository root
+for m in honor-fmbp-hwmon:%{hwmon_ver} honor-fmbp-kbdlight:%{kbdlight_ver} huawei-wmi-dkms:%{wmi_ver}; do
+    test "$(sed -n 's/^PACKAGE_VERSION="\(.*\)"/\1/p' fixes/${m%%:*}/dkms.conf)" = "${m##*:}"
+done
+make install DESTDIR=%{buildroot} PREFIX=%{_prefix} BINDIR=%{_bindir} SBINDIR=%{_sbindir} \
+    DATADIR=%{_datadir}/%{name} UDEVDIR=%{_prefix}/lib/udev UNITDIR=%{_unitdir} \
+    MODLOADDIR=%{_modulesloaddir} SRCDIR=%{_usrsrc} SYSCONFDIR=%{_sysconfdir}
 # dsdt
-install -Dm644 dsdt/prebuilt/dsdt.global.aml  %{buildroot}%{_datadir}/%{name}/dsdt/dsdt.global.aml
-install -Dm644 dsdt/prebuilt/dsdt.chinese.aml %{buildroot}%{_datadir}/%{name}/dsdt/dsdt.chinese.aml
-install -Dm644 dsdt/prebuilt/fix.global.patch %{buildroot}%{_datadir}/%{name}/dsdt/fix.global.patch
-install -Dm755 dsdt/honor-fmbp-dsdt-select    %{buildroot}%{_sbindir}/honor-fmbp-dsdt-select
 install -Dm644 dsdt/initramfs/dracut-10-honor-fmbp-dsdt.conf %{buildroot}%{_prefix}/lib/dracut/dracut.conf.d/10-honor-fmbp-dsdt.conf
 install -d %{buildroot}%{_prefix}/lib/%{name}/acpi
 touch %{buildroot}%{_prefix}/lib/%{name}/acpi/dsdt.aml
-# udev
-install -Dm644 fixes/udev/61-honor-fmbp-keyboard.hwdb  %{buildroot}%{_udevhwdbdir}/61-honor-fmbp-keyboard.hwdb
-install -Dm644 fixes/udev/61-honor-fmbp-touchpad.hwdb  %{buildroot}%{_udevhwdbdir}/61-honor-fmbp-touchpad.hwdb
-install -Dm644 fixes/udev/99-honor-fmbp-touchscreen.rules        %{buildroot}%{_udevrulesdir}/99-honor-fmbp-touchscreen.rules
-install -Dm644 fixes/udev/99-honor-fmbp-touchscreen-toggle.rules %{buildroot}%{_udevrulesdir}/99-honor-fmbp-touchscreen-toggle.rules
 # battery
-install -Dm644 fixes/battery/honor-fmbp-battery.service %{buildroot}%{_unitdir}/honor-fmbp-battery.service
-install -Dm644 fixes/battery/honor-fmbp-battery.default %{buildroot}%{_sysconfdir}/default/honor-fmbp-battery
-install -Dm644 fixes/battery/99-honor-fmbp-battery.rules %{buildroot}%{_udevrulesdir}/99-honor-fmbp-battery.rules
 install -d %{buildroot}%{_presetdir}
 echo "enable honor-fmbp-battery.service" > %{buildroot}%{_presetdir}/50-honor-fmbp-battery.preset
 # tools
-install -Dm755 tools/honor-fmbp-diag               %{buildroot}%{_bindir}/honor-fmbp-diag
-install -Dm755 tools/honor-fmbp-battery-probe      %{buildroot}%{_sbindir}/honor-fmbp-battery-probe
-install -Dm755 tools/honor-fmbp-touchscreen-toggle %{buildroot}%{_bindir}/honor-fmbp-touchscreen-toggle
 install -Dm755 packaging/fedora/honor-fmbp/honor-fmbp-dkms %{buildroot}%{_libexecdir}/honor-fmbp/honor-fmbp-dkms
-# dkms sources
-for m in honor-fmbp-hwmon:%{hwmon_ver} honor-fmbp-kbdlight:%{kbdlight_ver} huawei-wmi-dkms:%{wmi_ver}; do
-    dir=${m%%:*}; ver=${m##*:}
-    name=$(sed -n 's/^PACKAGE_NAME="\(.*\)"/\1/p' fixes/$dir/dkms.conf)
-    test "$(sed -n 's/^PACKAGE_VERSION="\(.*\)"/\1/p' fixes/$dir/dkms.conf)" = "$ver"
-    install -d %{buildroot}%{_usrsrc}/$name-$ver
-    install -m644 fixes/$dir/*.c fixes/$dir/Makefile fixes/$dir/dkms.conf %{buildroot}%{_usrsrc}/$name-$ver/
-done
-install -Dm644 fixes/honor-fmbp-hwmon/honor-fmbp-hwmon.conf       %{buildroot}%{_modulesloaddir}/honor-fmbp-hwmon.conf
-install -Dm644 fixes/honor-fmbp-kbdlight/honor-fmbp-kbdlight.conf %{buildroot}%{_modulesloaddir}/honor-fmbp-kbdlight.conf
 
 # --------------------------------------------------------------------------
 %post dsdt
