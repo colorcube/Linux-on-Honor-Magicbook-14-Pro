@@ -185,7 +185,8 @@ if [ -n "$sku" ]; then
 
     mkdir -p "$ACPIDIR"
     if [ "$FORCEINIT" != 1 ] && cmp -s "$SHARE/dsdt.$sku.aml" "$SEL"; then
-        log "the $sku DSDT is already selected and unchanged — initramfs not rebuilt"
+        if [ "$NOINIT" = 1 ]; then log "the $sku DSDT is already selected and unchanged"
+        else log "the $sku DSDT is already selected and unchanged — initramfs not rebuilt"; fi
         exit 0
     fi
     # a real copy, not a symlink: dracut copies with -d (no-dereference)

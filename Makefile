@@ -7,21 +7,24 @@
 #   make install DESTDIR=/tmp/root           # everything below
 #   make install-udev DESTDIR=... UDEVDIR=... # one part: dsdt udev battery tools dkms
 #
+# Override the directories on the command line (not via the environment, so a
+# builder's PREFIX etc. can't change the package layout).
+#
 # Distribution-specific files (dracut/mkinitcpio config, presets, the Fedora DKMS
 # helper, docs) stay in the packaging. install.sh installs into /etc for a local
 # setup without packages and doesn't use this.
 
 DESTDIR    ?=
-PREFIX     ?= /usr
-BINDIR     ?= $(PREFIX)/bin
-SBINDIR    ?= $(PREFIX)/sbin
-DATADIR    ?= $(PREFIX)/share/honor-fmbp
-UDEVDIR    ?= $(PREFIX)/lib/udev
-UNITDIR    ?= $(PREFIX)/lib/systemd/system
-MODLOADDIR ?= $(PREFIX)/lib/modules-load.d
-SRCDIR     ?= $(PREFIX)/src
-SYSCONFDIR ?= /etc
-INSTALL    ?= install
+PREFIX      = /usr
+BINDIR      = $(PREFIX)/bin
+SBINDIR     = $(PREFIX)/sbin
+DATADIR     = $(PREFIX)/share/honor-fmbp
+UDEVDIR     = $(PREFIX)/lib/udev
+UNITDIR     = $(PREFIX)/lib/systemd/system
+MODLOADDIR  = $(PREFIX)/lib/modules-load.d
+SRCDIR      = $(PREFIX)/src
+SYSCONFDIR  = /etc
+INSTALL     = install
 
 DKMS_DIRS := honor-fmbp-hwmon honor-fmbp-kbdlight huawei-wmi-dkms
 

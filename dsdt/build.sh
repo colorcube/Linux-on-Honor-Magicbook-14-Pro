@@ -27,8 +27,8 @@
 set -euo pipefail
 
 HERE=$(cd "$(dirname "$0")" && pwd)
-# an installed copy (e.g. /usr/share/honor-fmbp/dsdt) must not write into its package dir
-case $HERE in /usr/*) OUT="$PWD/dsdt-out" ;; *) OUT="$HERE/out" ;; esac
+# an installed copy (e.g. /usr/share/honor-fmbp/dsdt, no prebuilt/) must not write into its package dir
+if [ -d "$HERE/prebuilt" ]; then CHECKOUT=1 OUT="$HERE/out"; else CHECKOUT=0 OUT="$PWD/dsdt-out"; fi
 IASL=${IASL:-iasl}
 IN_TABLE="" IN_DSL="" TOUCHSCREEN=1 CHINESE=1
 
@@ -141,4 +141,8 @@ fi
 
 log "done:"
 ls -l "$OUT"/*.aml | awk '{print "   " $NF " (" $5 " bytes)"}'
-log "review $OUT/fix.patch, then install it with ./install.sh --only dsdt from the repository (or see dsdt/README.md)"
+if [ "$CHECKOUT" = 1 ]; then
+    log "review $OUT/fix.patch; to install a table by hand see dsdt/README.md (./install.sh --only dsdt --dsdt-source own builds and installs one itself)"
+else
+    log "review $OUT/fix.patch; to install it on Arch: sudo install -Dm644 $OUT/dsdt.<variant>.aml /etc/initcpio/acpi_override/honor-fmbp.aml && sudo honor-fmbp-dsdt-select --mkinitcpio --remove (docs/install/arch.md)"
+fi

@@ -171,7 +171,7 @@ update_grub() {
 
 dsdt_install() {
     secure_boot_on && die "Secure Boot is on: kernel lockdown may ignore ACPI table overrides. Disable it first (see dsdt/README.md)."
-    local src=$DSDT_SOURCE out="" share sku
+    local src=$DSDT_SOURCE share sku
     if [[ $src = auto ]]; then
         dsdt_overridden && src=prebuilt || src=own
     fi
@@ -180,9 +180,12 @@ dsdt_install() {
     own)
         dsdt_overridden && die "the DSDT in /sys is already an override; use --dsdt-source prebuilt (or boot once without it)"
         log "Building the DSDT from this machine's firmware"
-        out=$(mktemp -d)
-        "$REPO/dsdt/build.sh" --out "$out" --no-chinese
-        share=$out ;;
+        DSDT_TMP=$(mktemp -d)
+        trap 'rm -rf "$DSDT_TMP"' EXIT   # also when build.sh or a later step fails
+        # both variants where possible, so a forced variant (dsdt-force) is there too
+        "$REPO/dsdt/build.sh" --out "$DSDT_TMP"
+        install -m644 "$DSDT_TMP/fix.patch" "$STATE/dsdt-fix.patch"
+        share=$DSDT_TMP ;;
     prebuilt)
         if [[ $DSDT_SOURCE = auto ]]; then log "Using a prebuilt DSDT (an override is active, so the stock table isn't readable)"
         else log "Using a prebuilt DSDT"; fi
@@ -191,10 +194,13 @@ dsdt_install() {
     esac
     # the variant detection, forced variant (/etc/honor-fmbp/dsdt-force) and GRUB/revision
     # warnings are the package's; it writes $LIB/acpi/dsdt.aml
-    HONOR_FMBP_DSDT_SHARE=$share "$REPO/dsdt/honor-fmbp-dsdt-select" --no-initramfs || true
-    [[ -n $out ]] && { [[ -f $out/fix.patch ]] && install -m644 "$out/fix.patch" "$STATE/dsdt-fix.patch"; rm -rf "$out"; }
+    HONOR_FMBP_DSDT_SHARE=$share "$REPO/dsdt/honor-fmbp-dsdt-select" --no-initramfs ||
+        die "honor-fmbp-dsdt-select failed (see the messages above)"
     [[ -f $LIB/acpi/dsdt.aml ]] || die "no DSDT selected (see the messages above); on other hardware: echo global > /etc/honor-fmbp/dsdt-force"
     sku=$(dsdt_sku "$LIB/acpi/dsdt.aml")
+    # dsdt-select keeps an existing selection when it can't detect the variant
+    cmp -s "$share/dsdt.$sku.aml" "$LIB/acpi/dsdt.aml" ||
+        die "the existing DSDT selection was kept instead of the $src table (see the messages above)"
     echo "$sku $src $(date +%F)" > "$STATE/dsdt.info"
     # only now that a table is selected: retiring a GRUB-loaded table without one would
     # leave the machine without any override after the next GRUB update
@@ -207,7 +213,8 @@ dsdt_install() {
     mkinitcpio)
         # the drop-in adds the acpi_override hook while a table is in an override directory
         install -Dm644 "$LIB/acpi/dsdt.aml" /etc/initcpio/acpi_override/honor-fmbp.aml
-        install -Dm644 "$REPO/dsdt/initramfs/mkinitcpio-honor-fmbp.conf" /etc/mkinitcpio.conf.d/50-honor-fmbp.conf ;;
+        # not the Arch package's 50-honor-fmbp.conf; the drop-in doesn't add the hook twice
+        install -Dm644 "$REPO/dsdt/initramfs/mkinitcpio-honor-fmbp.conf" /etc/mkinitcpio.conf.d/49-honor-fmbp-local.conf ;;
     initramfs-tools)
         install -Dm755 "$REPO/dsdt/initramfs/initramfs-tools-honor-fmbp-dsdt" /etc/initramfs-tools/hooks/honor-fmbp-dsdt ;;
     esac
@@ -215,7 +222,11 @@ dsdt_install() {
     regen_initramfs
     log "DSDT installed ($sku, $src) — active after reboot. Check: journalctl -k -b | grep 'Table Upgrade'"
     update_grub
-    log "Rescue: boot an entry whose initramfs predates this (e.g. Fedora's '0-rescue' entry) or run --uninstall."
+    if [[ $INITRAMFS = mkinitcpio ]]; then
+        log "Rescue: the fallback image has the override too; to keep one without it, see docs/install/arch.md (DSDT override: -S acpi_override)."
+    else
+        log "Rescue: boot an entry whose initramfs predates this (e.g. Fedora's '0-rescue' entry) or run --uninstall."
+    fi
 }
 
 dsdt_uninstall() {
@@ -223,10 +234,16 @@ dsdt_uninstall() {
     # (dsdt: switch mkinitcpio to native acpi_override hook).
     rm -f /etc/initcpio/post/10-acpi-override "$LIB/acpi-override.cpio"
     rm -f /etc/dracut.conf.d/10-honor-fmbp-dsdt.conf \
-          /etc/initcpio/acpi_override/honor-fmbp.aml /etc/mkinitcpio.conf.d/50-honor-fmbp.conf \
+          /etc/initcpio/acpi_override/honor-fmbp.aml /etc/mkinitcpio.conf.d/49-honor-fmbp-local.conf \
           /etc/initramfs-tools/hooks/honor-fmbp-dsdt "$STATE/dsdt.info"
     rm -rf "$LIB/acpi"
-    regen_initramfs
+    # older install.sh versions had users add acpi_override to HOOKS; without a table the
+    # hook fails the build
+    if [[ $INITRAMFS = mkinitcpio ]] && grep -Eq '^[[:space:]]*HOOKS=.*\bacpi_override\b' /etc/mkinitcpio.conf 2>/dev/null; then
+        warn "remove acpi_override from HOOKS in /etc/mkinitcpio.conf, then rebuild your images (mkinitcpio -P)"
+    else
+        regen_initramfs
+    fi
     log "DSDT override removed (GRUB lines disabled by the installer stay disabled; backups in $BACKUP)"
 }
 
