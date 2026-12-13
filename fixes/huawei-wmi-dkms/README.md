@@ -48,8 +48,14 @@ keeps the plain keymap. RFC v2 of the series was tested on an FMB-P (225H, BIOS 
 yhshzh. **v5 was tested on a global FMB-P** (285H, BIOS 1.13, Fedora 45, kernel 7.3.8,
 tuned-ppd, KDE; #51): the KDE power applet, tuned-ppd and Fn+P stay in sync with the EC,
 AC unplug falls back to Smart Mode, Fn+P on battery is refused, one notification per
-change. tuned-ppd only watches `platform_profile` if it exists when tuned-ppd starts:
-after loading the module by hand, restart tuned-ppd (a reboot does it anyway).
+change. Also tested on a second global FMB-P (285H, BIOS 1.18, Ubuntu 26.10 live session,
+kernel 7.3.0-9, power-profiles-daemon 0.30, KDE): `powerprofilesctl` and Fn+P switch the
+EC. tuned-ppd and power-profiles-daemon only watch `platform_profile` if it exists when
+they start: after loading the module by hand, restart them (a reboot does it anyway).
+
+The EC refuses High Performance on battery and below 20 % charge, **also on AC**, like
+Fn+P. The driver then reports `balanced` again, but power-profiles-daemon can keep
+showing performance; `cat /sys/firmware/acpi/platform_profile` shows the EC's mode.
 
 ```sh
 cat /sys/firmware/acpi/platform_profile_choices   # balanced performance
