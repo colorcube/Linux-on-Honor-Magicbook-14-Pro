@@ -80,9 +80,7 @@ package() {
     # battery
     install -Dm644 "fixes/battery/honor-fmbp-battery.service" "$pkgdir/usr/lib/systemd/system/honor-fmbp-battery.service"
     install -Dm644 "fixes/battery/honor-fmbp-battery.default" "$pkgdir/etc/default/honor-fmbp-battery"
-    # Catch late driver binding only after the administrator enables the unit.
-    sed 's|^ACTION==|TEST=="/etc/systemd/system/multi-user.target.wants/honor-fmbp-battery.service", ACTION==|' \
-        fixes/battery/99-honor-fmbp-battery.rules > "$pkgdir/usr/lib/udev/rules.d/99-honor-fmbp-battery.rules"
+    install -Dm644 "fixes/battery/99-honor-fmbp-battery.rules" "$pkgdir/usr/lib/udev/rules.d/99-honor-fmbp-battery.rules"
 
     # tools
     install -Dm755 "tools/honor-fmbp-diag" "$pkgdir/usr/bin/honor-fmbp-diag"
