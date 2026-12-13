@@ -49,7 +49,11 @@ report your variant together with the RAM size (`honor-fmbp-diag` shows both). I
 addresses match neither variant, the package doesn't select a table. In that case,
 build one from your own firmware with `dsdt/build.sh`.
 
+Reports so far: a global unit with 32 GB RAM matches the global table on BIOS 1.18
+([test machine C](testing.md#test-machines)).
+
 Fingerprint sensors differ between units, too: see [`fixes/libfprint/`](../fixes/libfprint/).
+So do touchpads: Goodix `GXT7863` (`27C6:01E0`) or `BLTP7853` (`347D:7853`).
 
 ## Other models
 

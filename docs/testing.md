@@ -9,6 +9,7 @@ results through an issue or PR, and include the output of `tools/honor-fmbp-diag
 |---|---|---|---|---|---|---|
 | A | FMB-P M1030 / C100 | 1.13 (05/08/2025) | global | Core Ultra 9 285H | Fedora 44 KDE | colorcube |
 | B | FMB-P M1020 | 1.18 (11/02/2026) | global | Core Ultra 9 285H | CachyOS, Limine | tsukasagenesis |
+| C | FMB-P M1030 / C100, 32 GB, BLTP7853 touchpad | 1.18 (11/02/2026) | global | Core Ultra 9 285H | Ubuntu 26.10 | mrueg |
 
 ## Results
 
@@ -46,3 +47,4 @@ results through an issue or PR, and include the output of `tools/honor-fmbp-diag
 | 2026-12-01 | B | 7.3.6 / LTS | mkinitcpio hook with `limine-mkinitcpio` (#45) | ✅ | The LTS image now stays stock as a rescue entry. |
 | 2026-12-09 | A | 7.3.6 / 7.3.8-300.fc45 | huawei-wmi + Fuwei Xie's `platform_profile` v5 (#51, #57) | ✅ | `balanced performance`; the KDE applet / tuned-ppd switch the EC (PL1 65 ↔ 75 W), Fn+P is reported back and tuned-ppd follows, AC unplug → Smart Mode, Fn+P on battery refused, charge limit kept, 0 unknown keys, one notification per change. tuned-ppd must have been started after the module was loaded (true after a reboot). |
 | 2026-12-09 | A | 7.3.8-300.fc45 | honor-fmbp 1.1.0 RPMs (local) + `honor-fmbp-perf` 0.1.3 with yhshzh/honor-fmbp-perf#5, after a reboot | ✅ | 59.8 W balanced, 89.6 W performance, 91.2 W after Fn+P (PL2 115 W). kbdlight/hwmon DMI aliases match (#53), no GRUB-shadow warning (#54), diag DSDT section correct (#55). Found and fixed: the DKMS helper only rebuilt the running kernel, so a newer installed kernel kept the old build; now rebuilt per kernel (all 3 modules × 3 kernels in ~4 min). |
+| 2026-12-13 | C | 7.3.0-9-generic (live session, no fixes) | `honor-fmbp-diag` on the stock setup | ✅ (as expected) | The stock 1.18 DSDT matches the global table with 32 GB RAM (31 GiB usable). Touchpad `BLTP7853:00 347D:7853` (bound to `i2c_hid_acpi`) without a vendor collection, so no ghost device. Touchscreen absent (no power resource without the override). FPC `10a5:9924`. 4 atkbd "Unknown key" messages (no keyboard hwdb). No `platform_profile` (stock huawei-wmi). RAPL MSR PL1/PL2 90/115 W, MMIO 65/50 W. s2idle with S0ix residency. |

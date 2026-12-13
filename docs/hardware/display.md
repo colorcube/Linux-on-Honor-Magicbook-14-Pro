@@ -14,6 +14,10 @@ works for every desktop. The ghost device also has a mic-mute usage (`0xff010001
 the same bug: after resume it made KDE's mic OSD flicker. Since 1.0.3 it is mapped to
 `reserved` too, because F7 arrives via huawei-wmi.
 
+Not every FMB-P has the Goodix touchpad. Units with the `BLTP7853` (`347D:7853`) have
+no vendor collection and no ghost device, so they don't need the fix; the hwdb entry
+doesn't match them. `honor-fmbp-diag` shows which touchpad you have.
+
 Older workarounds, kept for reference:
 - Inhibit the whole device with a udev rule
   ([`fixes/legacy/99-ignore-touchpad-device.rules`](../../fixes/legacy/99-ignore-touchpad-device.rules)).

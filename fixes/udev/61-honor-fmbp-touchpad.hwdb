@@ -13,6 +13,8 @@
 # mic-mute key (F7) arrives via huawei-wmi, so this usage is not needed (colorcube,
 # verified on BIOS 1.13 with libinput debug-events).
 # Earlier analysis: jean bzh (Fedora forum), sujoshua, Osama-A-Abbas.
+# Other units have a BLTP7853 touchpad (347D:7853) without vendor collections; this
+# entry doesn't match it, and it doesn't need one.
 evdev:input:b0018v27C6p01E0*
  KEYBOARD_KEY_ff010003=reserved
  KEYBOARD_KEY_ff010004=reserved
