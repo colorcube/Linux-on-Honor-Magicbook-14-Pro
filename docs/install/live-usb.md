@@ -10,8 +10,10 @@ If the installer doesn't see the NVMe or you need the touchpad, load the correct
 table during installation:
 
 - **Simplest (denis-bb):** don't "flash" the ISO. Unpack it with an archiver onto a
-  FAT-formatted USB stick and copy `dsdt/prebuilt/dsdt.global.aml` next to it. In the
-  GRUB menu press `c`, then:
+  FAT-formatted USB stick and copy `dsdt/prebuilt/dsdt.global.aml` to the stick's top
+  directory **as `dsdt.aml`**, e.g.
+  `cp dsdt/prebuilt/dsdt.global.aml /run/media/$USER/<stick>/dsdt.aml`. In the GRUB menu
+  press `c`, then:
   ```
   acpi /dsdt.aml
   ```
@@ -27,8 +29,8 @@ table during installation:
 After the installation, boot the new system the same way once (GRUB `acpi` line), then
 run `install.sh`. From then on the table is loaded from the initramfs.
 
-Chinese units: use `dsdt.chinese.aml`. If it doesn't work, try the global one and
-report the result (#15).
+Chinese units: copy `dsdt.chinese.aml` as `dsdt.aml` instead. If it doesn't work, try
+the global one and report the result (#15).
 
 Credit: **kxygk**, **ishtarov**, **denis-bb**, **drphilth**, **EvernightFedora**
 (Evernight Vista ISOs with the DSDT built in).
