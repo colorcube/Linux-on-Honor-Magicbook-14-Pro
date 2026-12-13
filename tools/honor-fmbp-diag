@@ -29,7 +29,7 @@ needroot() { echo "n/a (needs root)"; }
 names() {  # basenames of the existing paths matching a glob, space-separated
     local f out=""
     for f in $1; do [[ -e $f ]] && out+="${f##*/} "; done
-    echo "$out"
+    out=${out% }; echo "${out:-none}"
 }
 klog() {  # kernel log of the current boot
     if have journalctl; then journalctl -k -b --no-pager -q 2>/dev/null
@@ -152,6 +152,27 @@ input_dev() { # name -> "present, inhibited=X" / "absent"
     ((found)) || echo absent
 }
 
+input_names() { # names of the input devices matching a glob pattern
+    local d n
+    for d in /sys/class/input/input*; do
+        n=$(r "$d/name")
+        # shellcheck disable=SC2053  # $1 is a glob
+        [[ $n == $1 ]] && echo "$n"
+    done
+}
+
+input_props() { # name -> udev properties of its event node (hwdb KEYBOARD_KEY_* etc.)
+    local d e
+    have udevadm || return 1
+    for d in /sys/class/input/input*; do
+        [[ $(r "$d/name") == "$1" ]] || continue
+        for e in "$d"/event*; do
+            [[ -e $e ]] && udevadm info -q property -n "/dev/input/${e##*/}" 2>/dev/null && return 0
+        done
+    done
+    return 1
+}
+
 mod() { # module -> where the loaded copy comes from
     local m=$1 f src
     if ! grep -q "^$m " /proc/modules; then
@@ -173,17 +194,15 @@ mod() { # module -> where the loaded copy comes from
     return 0
 }
 
-usb_fingerprint() {  # FPC (10a5) / EgisTec (1c7a) sensor, from sysfs (lsusb may be missing)
-    local d v
-    for d in /sys/bus/usb/devices/*; do
-        v=$(cat "$d/idVendor" 2>/dev/null) || continue
-        case $v in 10a5|1c7a)
-            echo "ID $v:$(r "$d/idProduct") $(cat "$d/manufacturer" "$d/product" 2>/dev/null | tr '\n' ' ')"
-            return ;;
-        esac
-    done
-    echo "none found"
-}
+FP_ID="" FP_DESC="none found"  # FPC (10a5) / EgisTec (1c7a) sensor, from sysfs (lsusb may be missing)
+for d in /sys/bus/usb/devices/*; do
+    v=$(cat "$d/idVendor" 2>/dev/null) || continue
+    case $v in 10a5|1c7a)
+        FP_ID=$v:$(r "$d/idProduct")
+        FP_DESC="ID $FP_ID $(cat "$d/manufacturer" "$d/product" 2>/dev/null | tr '\n' ' ')"
+        break ;;
+    esac
+done
 
 watts() { awk '{printf "%.0f W", $1 / 1e6}' "$1" 2>/dev/null || echo "?"; }
 rapl() {  # PL1 / PL2 of a RAPL package zone
@@ -241,6 +260,31 @@ INITRD=$(initrd_dsdt)
 GRUB=$(grub_override)
 BIOS_NEEDS=$(bios_needs)
 TS_GHOST=$(input_dev 'FTSC1000:00 2808:5662 UNKNOWN')
+IFS=.- read -r kmaj kmin _ <<<"$KVER"
+KGE73=0; (( kmaj > 7 || (kmaj == 7 && kmin >= 3) )) && KGE73=1
+CMDLINE=$(r /proc/cmdline)
+UNKNOWN_KEYS=$(grep -c 'Unknown key pressed' <<<"$KLOG")
+# touchpads differ between units (Goodix GXT7863 27C6:01E0, BLTP7853 347D:7853, ...); a
+# vendor collection becomes "<same prefix> UNKNOWN", the Goodix one sends stuck keys
+TOUCHPADS=$(input_names '* Touchpad')
+TP_GHOST="" TP_GHOST_STATE=absent
+while read -r t; do
+    [[ -n $t ]] || continue
+    g="${t% Touchpad} UNKNOWN"
+    [[ $(input_dev "$g") == present* ]] || continue
+    TP_GHOST=$g TP_GHOST_STATE="present ($g)"
+    if [[ $g == *"27C6:01E0"* ]]; then
+        if props=$(input_props "$g"); then
+            grep -q '^KEYBOARD_KEY_ff010003=' <<<"$props" &&
+                TP_GHOST_STATE+=", stuck keys mapped by hwdb" || TP_GHOST_STATE+=", stuck keys NOT mapped"
+        fi
+    fi
+    break
+done <<<"$TOUCHPADS"
+KBD_HWDB="n/a"   # the FMB-P keyboard hwdb (dummy scancodes e078/f8)
+if ((FMBP)) && props=$(input_props 'AT Translated Set 2 keyboard'); then
+    grep -q '^KEYBOARD_KEY_f8=' <<<"$props" && KBD_HWDB=applied || KBD_HWDB="not applied"
+fi
 
 BAT="" AC=""  # first system battery / mains supply (HID devices report scope=Device)
 for p in /sys/class/power_supply/*; do
@@ -280,6 +324,8 @@ SUSPENDS=$(r /sys/power/suspend_stats/success)
 # ---- findings: problems the facts above show ----
 
 ((FMBP)) || finding "Not an HONOR FMB-P (DMI: $VENDOR / $PRODUCT): the FMB-P checks don't apply."
+[[ $CMDLINE =~ (/casper/|boot=casper|boot=live|rd\.live\.image|archisobasedir=) ]] &&
+    finding "Booted from a live session: nothing installed here survives a reboot, and the DSDT and initramfs rows describe the live image."
 
 if [[ -n $SEL_REV && -n $LIVE_REV ]] && ((LIVE_REV < SEL_REV)); then
     hint=""
@@ -298,6 +344,13 @@ if ((FMBP)) && [[ $SELECTED == none && -n $LIVE_REV ]] && ((LIVE_REV <= 2)); the
 fi
 [[ $TS_GHOST == *inhibited=0 ]] &&
     finding "The touchscreen's ghost device is not inhibited: the udev rule (honor-fmbp-udev) is missing or didn't run."
+[[ $TP_GHOST_STATE == *"NOT mapped" ]] &&
+    finding "The Goodix touchpad's stuck brightness/mic-mute keys are not mapped: the hwdb (honor-fmbp-udev) is missing, so the screen brightness can jump."
+[[ -n $TP_GHOST && $TP_GHOST != *"27C6:01E0"* ]] &&
+    finding "Touchpad vendor collection \"$TP_GHOST\" is not known to the project: please report it, especially if keys fire on their own."
+if ((FMBP && UNKNOWN_KEYS > 0)) && [[ $KBD_HWDB == "not applied" ]]; then
+    finding "$UNKNOWN_KEYS \"Unknown key pressed\" messages this boot: the keyboard hwdb for the dummy scancodes (honor-fmbp-udev) is not applied."
+fi
 for d in honor-fmbp-hwmon:honor_fmbp_hwmon honor-fmbp-kbdlight:honor_fmbp_kbdlight huawei-wmi-fmbp:huawei_wmi; do
     pkg=${d%%:*} m=${d#*:}
     lines=$(grep "^${pkg}[/,]" <<<"$DKMS_OURS") || continue
@@ -312,10 +365,15 @@ for d in honor-fmbp-hwmon:honor_fmbp_hwmon honor-fmbp-kbdlight:honor_fmbp_kbdlig
         esac
     fi
 done
-IFS=.- read -r kmaj kmin _ <<<"$KVER"
-if [[ ${MOD[huawei_wmi]} == *DKMS* ]] && (( kmaj > 7 || (kmaj == 7 && kmin >= 3) )) &&
-   [[ $(platform_profiles) != *huawei-wmi* ]]; then
-    finding "huawei-wmi (DKMS, kernel ≥ 7.3) registered no platform_profile: the desktop power mode can't switch the EC mode."
+if ((FMBP && KGE73)) && [[ $(platform_profiles) != *huawei-wmi* ]]; then
+    case ${MOD[huawei_wmi]} in
+        *DKMS*) finding "huawei-wmi (DKMS, kernel ≥ 7.3) registered no platform_profile: the desktop power mode can't switch the EC mode." ;;
+        *"loaded, kernel"*) finding "The kernel's own huawei-wmi has no platform_profile: the desktop power mode can't switch the EC between Smart Mode and High Performance (huawei-wmi-fmbp-dkms adds it)." ;;
+    esac
+fi
+MMIO_PL2=$(awk '{printf "%.0f", $1 / 1e6}' /sys/class/powercap/intel-rapl-mmio:0/constraint_1_power_limit_uw 2>/dev/null)
+if ((FMBP)) && [[ $PERF_UNIT != active && -n $MMIO_PL2 ]] && ((MMIO_PL2 <= 50)); then
+    finding "Package power is limited to ${MMIO_PL2} W under load (RAPL MMIO PL2), and the EC clamps it at 50 W without the DTT keep-alive: honor-fmbp-perf lifts both (Secure Boot off; docs/hardware/performance.md)."
 fi
 if [[ -n ${PKG[honor-fmbp-perf]} || $PERF_UNIT == active ]]; then
     ((LOCKED)) &&
@@ -325,6 +383,15 @@ if [[ -n ${PKG[honor-fmbp-perf]} || $PERF_UNIT == active ]]; then
     elif [[ $THERMALD_ARGS != *--adaptive* ]]; then
         finding "thermald runs without --adaptive."
     fi
+fi
+if ((FMBP)) && [[ ${PKG[libfprint]}${PKG[libfprint-2-2]} != *honor* && -z ${PKG[honor-fmbp-libfprint-sdcp]} ]]; then
+    case $FP_ID in
+        10a5:9924) fp="a libfprint with MR !666 (fixes/libfprint)" ;;
+        1c7a:05aa) fp="the SDCP libfprint fork (fixes/libfprint)" ;;
+        10a5:a920) fp="feraxtx's libfprint fork (fixes/libfprint)" ;;
+        *) fp="" ;;
+    esac
+    [[ -n $fp ]] && finding "Fingerprint sensor $FP_ID needs $fp; ignore this if enrolling already works."
 fi
 if [[ $SUSPENDS =~ ^[1-9] && $(r /sys/power/mem_sleep) == *"[s2idle]"* && $(r $S0IX) == 0 ]]; then
     finding "Suspended $SUSPENDS time(s) this boot, but S0ix residency is 0: the machine doesn't reach its low-power idle state."
@@ -381,25 +448,35 @@ echo "### Devices"
 echo
 echo "| Item | State |"
 echo "|---|---|"
-row "Touchpad GXT7863" "$(input_dev 'GXT7863:00 27C6:01E0 Touchpad')"
-row "Touchpad ghost (UNKNOWN)" "$(input_dev 'GXT7863:00 27C6:01E0 UNKNOWN')"
+tp=${TOUCHPADS:-none found}; row "Touchpad" "${tp//$'\n'/; }"
+row "Touchpad ghost (UNKNOWN)" "$TP_GHOST_STATE"
 row "Touchscreen FTSC1000" "$(input_dev 'FTSC1000:00 2808:5662')"
 row "Touchscreen ghost (UNKNOWN)" "$TS_GHOST"
 row "i2c_hid_acpi bound" "$(names '/sys/bus/i2c/drivers/i2c_hid_acpi/i2c-*')"
-row "Fingerprint sensor" "$(usb_fingerprint)"
+row "Fingerprint sensor" "$FP_DESC"
 row "NVMe" "$(names '/sys/class/nvme/*')"
 row "Wi-Fi" "$(names '/sys/class/net/wl*')"
-row "Unknown-key msgs (boot)" "$(grep -c 'Unknown key pressed' <<<"$KLOG")"
+row "Unknown-key msgs (boot)" "$UNKNOWN_KEYS (keyboard hwdb: $KBD_HWDB)"
 row "Backlight" "$(names '/sys/class/backlight/*')"
-row "kbd backlight LED" "$(names '/sys/class/leds/*kbd*')"
-row "Fan hwmon" "$(for h in /sys/class/hwmon/hwmon*; do [[ -e $h/fan1_input ]] && echo "$(r "$h/name"): $(r "$h/fan1_input")/$(r "$h/fan2_input") RPM"; done)"
+kbd=$(names '/sys/class/leds/*kbd*')
+[[ $kbd == none && ${MOD[honor_fmbp_kbdlight]} == "not loaded" ]] && kbd+=" (honor-fmbp-kbdlight not loaded)"
+row "kbd backlight LED" "$kbd"
+fan=$(for h in /sys/class/hwmon/hwmon*; do [[ -e $h/fan1_input ]] && echo "$(r "$h/name"): $(r "$h/fan1_input")/$(r "$h/fan2_input") RPM"; done)
+[[ -z $fan && ${MOD[honor_fmbp_hwmon]} == "not loaded" ]] && fan="none (honor-fmbp-hwmon not loaded)"
+row "Fan hwmon" "${fan:-none}"
 
 echo
 echo "### Performance"
 echo
 echo "| Item | State |"
 echo "|---|---|"
-row "platform_profile" "$(r /sys/firmware/acpi/platform_profile) (choices: $(r /sys/firmware/acpi/platform_profile_choices); handlers: $(platform_profiles))"
+if [[ -e /sys/firmware/acpi/platform_profile ]]; then
+    pp="$(r /sys/firmware/acpi/platform_profile) (choices: $(r /sys/firmware/acpi/platform_profile_choices); handlers: $(platform_profiles))"
+else
+    pp="not provided"
+    [[ ${MOD[huawei_wmi]} == *"loaded, kernel"* ]] && pp+=" (the kernel's huawei-wmi has none)"
+fi
+row "platform_profile" "$pp"
 row "Power profile services" "$(for s in power-profiles-daemon tuned-ppd; do printf '%s %s; ' "$s" "$(systemctl is-active "$s" 2>/dev/null)"; done)"
 row "thermald" "${THERMALD_ARGS:-not running}"
 perf=$PERF_UNIT
@@ -427,7 +504,13 @@ row "Status / capacity (${BAT##*/})" "$(r "$BAT/status") / $(r "$BAT/capacity")%
 row "AC online (${AC##*/})" "$(r "$AC/online")"
 row "Thresholds (start/end)" "$(r "$BAT/charge_control_start_threshold") / $(r "$BAT/charge_control_end_threshold")"
 row "huawei-wmi thresholds" "$(r /sys/devices/platform/huawei-wmi/charge_control_thresholds)"
-row "configured (/etc/default/honor-fmbp-battery)" "$(sed -n 's/^BATTERY_THRESHOLD=//p' /etc/default/honor-fmbp-battery 2>/dev/null | tr -d '"' | tail -1)"
+if [[ -e /etc/default/honor-fmbp-battery ]]; then
+    conf=$(sed -n 's/^BATTERY_THRESHOLD=//p' /etc/default/honor-fmbp-battery | tr -d '"' | tail -1)
+    conf=${conf:-"not set (service default 70 90)"}
+else
+    conf="not installed (honor-fmbp-battery)"
+fi
+row "configured (/etc/default/honor-fmbp-battery)" "$conf"
 
 echo
 echo "### Drivers & fixes"
