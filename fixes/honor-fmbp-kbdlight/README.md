@@ -11,8 +11,10 @@ module drives the EC field `KBBL` (offset `0x41`) directly:
 It registers the standard LED `huawei::kbd_backlight`. UPower, GNOME and KDE pick it up
 automatically: in KDE it appears as a slider in the battery & brightness applet. Fn+Space
 cycles through the levels. The EC does that itself; since 1.0.6 the driver polls `KBBL`
-(every 300 ms, module parameter `poll_ms`, 0 = off) and reports such changes via
-`brightness_hw_changed`, so the desktop shows an OSD and the slider follows (#38).
+every 300 ms and reports such changes via `brightness_hw_changed`, so the desktop shows
+an OSD and the slider follows (#38). The interval is the module parameter `poll_ms`, set
+at load time (`options honor-fmbp-kbdlight poll_ms=0` in `/etc/modprobe.d/` turns
+polling off).
 
 | Fn+Space | WMI event | EC `KBBL` |
 |---|---|---|
@@ -27,7 +29,9 @@ don't want the timeout, switch to **steady** mode:
 
 ```sh
 echo steady | sudo tee /sys/class/leds/huawei::kbd_backlight/mode
-``` The `mode` attribute switches between reactive and steady.
+```
+
+The `mode` attribute switches between reactive and steady. To install the module by hand:
 
 ```sh
 sudo cp -r . /usr/src/honor-fmbp-kbdlight-1.1
