@@ -12,7 +12,7 @@ table during installation:
 - **Simplest (denis-bb):** don't "flash" the ISO. Unpack it with an archiver onto a
   FAT-formatted USB stick and copy `dsdt/prebuilt/dsdt.global.aml` to the stick's top
   directory **as `dsdt.aml`**, e.g.
-  `cp dsdt/prebuilt/dsdt.global.aml /run/media/$USER/<stick>/dsdt.aml`. In the GRUB menu
+  `cp dsdt/prebuilt/dsdt.global.aml <stick mount point>/dsdt.aml`. In the GRUB menu
   press `c`, then:
   ```
   acpi /dsdt.aml
@@ -29,8 +29,11 @@ table during installation:
 After the installation, boot the new system the same way once (GRUB `acpi` line), then
 run `install.sh`. From then on the table is loaded from the initramfs.
 
-Chinese units: copy `dsdt.chinese.aml` as `dsdt.aml` instead. If it doesn't work, try
-the global one and report the result (#15).
+Global or Chinese table: the variant doesn't reliably follow the region the laptop was
+sold in ([bios.md](../bios.md#global-vs-chinese-units)), so start with the global table.
+In a running live session, download this repository and run `sudo tools/honor-fmbp-diag`:
+it shows the variant ("BIOS SKU (from DSDT)"). If the global table doesn't work, copy
+`dsdt.chinese.aml` as `dsdt.aml` instead, and report the result (#15).
 
 Credit: **kxygk**, **ishtarov**, **denis-bb**, **drphilth**, **EvernightFedora**
 (Evernight Vista ISOs with the DSDT built in).
