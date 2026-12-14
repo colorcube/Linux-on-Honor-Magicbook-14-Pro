@@ -292,7 +292,12 @@ dkms_del() {
     dkms remove "$n/$v" --all 2>/dev/null || true
     rm -rf "/usr/src/$n-$v"
 }
-dkms_st() { local n st; n=$(dkms_name "$1"); st=$(dkms status "$n" 2>/dev/null || true); grep -m1 installed <<<"$st" || echo "-"; }
+dkms_st() { # the running kernel's entry: a build for another kernel doesn't load here
+    local n st k; n=$(dkms_name "$1") k=$(uname -r)
+    st=$(dkms status -k "$k" "$n" 2>/dev/null || true)
+    grep -m1 ': installed' <<<"$st" && return
+    if grep -q ': installed' <<<"$(dkms status "$n" 2>/dev/null)"; then echo "not built for $k (only other kernels)"; else echo "-"; fi
+}
 
 wmi_install()      { dkms_add huawei-wmi-dkms; modprobe -r huawei_wmi 2>/dev/null || true; modprobe huawei-wmi || warn "load failed, will load on next boot"; }
 wmi_uninstall()    { dkms_del huawei-wmi-dkms; }

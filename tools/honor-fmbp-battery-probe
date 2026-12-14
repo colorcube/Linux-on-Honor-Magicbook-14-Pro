@@ -11,7 +11,10 @@ set -u
 T=/sys/devices/platform/huawei-wmi/charge_control_thresholds
 B=/sys/class/power_supply/BAT0
 D=/sys/kernel/debug/huawei-wmi
-OUT=${OUT:-./honor-fmbp-battery-probe-$(date +%H%M).log}
+# root writes into the current directory: create a new file (mktemp: no existing file or
+# symlink is followed), readable by the user
+OUT=${OUT:-$(mktemp "./honor-fmbp-battery-probe-$(date +%H%M)-XXXX.log")} || exit 1
+chmod 644 "$OUT"
 mountpoint -q /sys/kernel/debug || mount -t debugfs none /sys/kernel/debug
 [ -w $D/arg ] || { echo "no $D (huawei-wmi debugfs missing)"; exit 1; }
 wmi_get() { printf '%s' "$1" > $D/arg; cat $D/call 2>&1 | tr -s ' \n' ' ' | cut -c1-120; }
