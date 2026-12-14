@@ -16,7 +16,7 @@ the same bug: after resume it made KDE's mic OSD flicker. Since 1.0.3 it is mapp
 
 Not every FMB-P has the Goodix touchpad. Units with the `BLTP7853` (`347D:7853`) have
 no vendor collection and no ghost device, so they don't need the fix; the hwdb entry
-doesn't match them. `honor-fmbp-diag` shows which touchpad you have.
+doesn't match them. `grep -A1 Touchpad /proc/bus/input/devices` shows which one you have.
 
 Older workarounds, kept for reference:
 - Inhibit the whole device with a udev rule

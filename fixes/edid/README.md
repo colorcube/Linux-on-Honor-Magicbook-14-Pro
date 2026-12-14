@@ -10,12 +10,12 @@ static HDR metadata type 1, BT.2020, and additional detailed timings.
 On Arch, install the `honor-fmbp-edid` package
 ([`packaging/arch/honor-fmbp-edid`](../../packaging/arch/honor-fmbp-edid/)). Other
 distributions have no package: copy `edp-hdr.bin` to
-`/usr/lib/firmware/edid/honor-fmbp/edp-hdr.bin` and follow the manual steps below. Confirm that your internal panel
-matches the hardware described in issue #16 before enabling it.
+`/usr/lib/firmware/edid/honor-fmbp/edp-hdr.bin` and follow the manual steps below.
+Confirm that your internal panel matches the hardware described in issue #16 before enabling it.
 
 ### GRUB
 
-Installing the Arch package `honor-fmbp-edid` on a standard GRUB setup (`/boot/grub/grub.cfg`)
+On a standard GRUB setup (`/boot/grub/grub.cfg`), the Arch package
 configures the override for `eDP-1` automatically, regenerates GRUB, and rebuilds the
 initramfs. Reboot once it finishes.
 
