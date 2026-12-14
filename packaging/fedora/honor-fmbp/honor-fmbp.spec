@@ -135,6 +135,8 @@ install -Dm755 packaging/fedora/honor-fmbp/honor-fmbp-dkms %{buildroot}%{_libexe
 
 # --------------------------------------------------------------------------
 %post dsdt
+# the removal opt-in is one-shot: a reinstalled or upgraded package is protected again
+rm -f %{_sysconfdir}/honor-fmbp/allow-dsdt-removal
 # also warns when GRUB loads another DSDT that would shadow ours
 %{_sbindir}/honor-fmbp-dsdt-select || :
 

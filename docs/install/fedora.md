@@ -62,7 +62,8 @@ sudo dnf distro-sync libfprint
 On an FMB-P, removing `honor-fmbp-dsdt` fails on purpose: without the override, BIOS
 1.13 and 1.16 boot without NVMe. The same goes for `install.sh --uninstall`. To remove it
 anyway (for the rescue as well), first run
-`sudo mkdir -p /etc/honor-fmbp && sudo touch /etc/honor-fmbp/allow-dsdt-removal`.
+`sudo mkdir -p /etc/honor-fmbp && sudo touch /etc/honor-fmbp/allow-dsdt-removal`. The
+package deletes that file again when it is installed or upgraded.
 
 ## 3. Alternative: `install.sh` (without packages)
 

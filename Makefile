@@ -28,7 +28,10 @@ INSTALL     = install
 
 DKMS_DIRS := honor-fmbp-hwmon honor-fmbp-kbdlight huawei-wmi-dkms
 
-.PHONY: install install-dsdt install-udev install-battery install-tools install-dkms
+.PHONY: all install install-dsdt install-udev install-battery install-tools install-dkms
+
+# nothing to build; a bare `make` (e.g. a packaging tool's build step) must not install into /
+all:
 
 install: install-dsdt install-udev install-battery install-tools install-dkms
 
