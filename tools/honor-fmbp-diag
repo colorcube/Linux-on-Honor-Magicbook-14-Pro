@@ -88,6 +88,12 @@ dsdt_selected() {  # honor-fmbp-dsdt-select's choice (a copy of one of the shipp
     for f in /usr/share/honor-fmbp/dsdt/dsdt.*.aml; do
         cmp -s "$f" "$SEL" && { f=${f##*/dsdt.}; echo "${f%.aml}"; return; }
     done
+    # install.sh records the variant and source (prebuilt / own build) of its selection
+    local sku src date
+    if [[ -r /var/lib/honor-fmbp/dsdt.info ]] && read -r sku src date </var/lib/honor-fmbp/dsdt.info &&
+       [[ -n $sku ]]; then
+        echo "$sku (install.sh, ${src:-?} table${date:+, $date})"; return
+    fi
     echo "\`$SEL\` (not a shipped table)"
 }
 
