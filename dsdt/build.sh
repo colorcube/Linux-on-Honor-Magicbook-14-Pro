@@ -144,5 +144,5 @@ ls -l "$OUT"/*.aml | awk '{print "   " $NF " (" $5 " bytes)"}'
 if [ "$CHECKOUT" = 1 ]; then
     log "review $OUT/fix.patch; to install a table by hand see dsdt/README.md (./install.sh --only dsdt --dsdt-source own builds and installs one itself)"
 else
-    log "review $OUT/fix.patch; to install it on Arch: sudo install -Dm644 $OUT/dsdt.<variant>.aml /etc/initcpio/acpi_override/honor-fmbp.aml && sudo honor-fmbp-dsdt-select --mkinitcpio --remove (docs/install/arch.md)"
+    log "review $OUT/fix.patch; to install it on Arch: sudo install -Dm644 $OUT/dsdt.<variant>.aml /etc/initcpio/acpi_override/honor-fmbp.aml && sudo honor-fmbp-dsdt-select --mkinitcpio --remove && sudo mkinitcpio -P (docs/install/arch.md)"
 fi

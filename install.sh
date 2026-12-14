@@ -89,8 +89,9 @@ secure_boot_on() {
 dsdt_overridden() {
     local klog; klog=$(journalctl -k -b -q 2>/dev/null || dmesg 2>/dev/null || true)
     grep -q 'Table Upgrade: override \[DSDT' <<<"$klog" && return 0
-    od -An -c /sys/firmware/acpi/tables/DSDT 2>/dev/null | tr -d ' \n' | grep -q 'TD_P' && return 0   # our table
-    ! od -An -c /sys/firmware/acpi/tables/DSDT 2>/dev/null | tr -d ' \n' | grep -q 'NFC0'               # denis-bb table
+    local t; t=$(od -An -c /sys/firmware/acpi/tables/DSDT 2>/dev/null | tr -d ' \n')   # no grep -q in a pipe (pipefail)
+    [[ $t == *TD_P* ]] && return 0      # our table
+    [[ $t != *NFC0* ]]                  # denis-bb table
 }
 dsdt_sku()  { # variant whose GNVS address a table carries
     local hex; hex=$(od -An -v -tx1 "${1:-/sys/firmware/acpi/tables/DSDT}" 2>/dev/null | tr -s ' \n' ' ')
@@ -144,7 +145,25 @@ regen_initramfs() {
 
 # ------------------------------------------------------------------ dsdt
 
-retire_old_dsdt_setups() {
+# Earlier setups are retired in two steps, so that a failure in between never leaves the
+# machine without an override: the initramfs side once ours is wired in (before the
+# rebuild), the GRUB side only after the rebuild succeeded.
+retire_old_initramfs_setups() {
+    # earlier installer versions: PR #21 (dracut) and the mkinitcpio post hook before b589062
+    backup /etc/dracut.conf.d/99-fmbp-acpi-override.conf
+    [[ -d /etc/acpi-override ]] && { install -d "$BACKUP/etc"; mv /etc/acpi-override "$BACKUP/etc/acpi-override.$(date +%Y%m%d%H%M%S)"; }
+    rm -f /etc/initcpio/post/10-acpi-override "$LIB/acpi-override.cpio"
+    # acpi_call touchscreen workarounds are obsolete with the DSDT power resource
+    local u
+    for u in honor-touchscreen-fix.service honor-touchscreen.service; do
+        if systemctl list-unit-files "$u" >/dev/null 2>&1 && systemctl is-enabled "$u" >/dev/null 2>&1; then
+            warn "disabling obsolete $u (touchscreen is powered by the DSDT now)"
+            systemctl disable --now "$u" || true
+        fi
+    done
+}
+
+retire_old_grub_setups() {
     # GRUB-loaded tables (acpi /dsdt.aml) override ours and load the old table for every entry
     local f
     # (same files honor-fmbp-dsdt-select warns about; GRUB_EARLY_INITRD_LINUX_CUSTOM is only warned about)
@@ -155,25 +174,19 @@ retire_old_dsdt_setups() {
         sed -i -E 's/^([[:space:]]*acpi[[:space:]]+.*\.aml)/# disabled by honor-fmbp install.sh: \1/' "$f"
         GRUB_CHANGED=1
     done
-    # earlier installer versions (PR #21)
-    backup /etc/dracut.conf.d/99-fmbp-acpi-override.conf
-    [[ -d /etc/acpi-override ]] && { install -d "$BACKUP/etc"; mv /etc/acpi-override "$BACKUP/etc/acpi-override.$(date +%Y%m%d%H%M%S)"; }
-    # grub.cfg lists that cpio on every initrd line: without regenerating it, GRUB finds no
-    # initrd once the cpio is gone, and the kernel can't mount root
+    # PR #21's early cpio: grub.cfg lists it on every initrd line, so it must be regenerated
+    # once the cpio is gone (also when an earlier run moved it but didn't get that far)
     if [[ -e /boot/fmbp-acpi-override.cpio ]] ||
-       grep -qs '^GRUB_EARLY_INITRD_LINUX_CUSTOM="fmbp-acpi-override.cpio"' /etc/default/grub; then
+       grep -qs '^GRUB_EARLY_INITRD_LINUX_CUSTOM="fmbp-acpi-override.cpio"' /etc/default/grub ||
+       grep -qs 'fmbp-acpi-override\.cpio' /boot/grub2/grub.cfg /boot/grub/grub.cfg; then
         GRUB_CHANGED=1
     fi
-    backup /boot/fmbp-acpi-override.cpio
     sed -i '/^GRUB_EARLY_INITRD_LINUX_CUSTOM="fmbp-acpi-override.cpio"/d' /etc/default/grub 2>/dev/null || true
-    # acpi_call touchscreen workarounds are obsolete with the DSDT power resource
-    local u
-    for u in honor-touchscreen-fix.service honor-touchscreen.service; do
-        if systemctl list-unit-files "$u" >/dev/null 2>&1 && systemctl is-enabled "$u" >/dev/null 2>&1; then
-            warn "disabling obsolete $u (touchscreen is powered by the DSDT now)"
-            systemctl disable --now "$u" || true
-        fi
-    done
+    [[ ${GRUB_CHANGED:-0} = 1 ]] || return 0
+    log "the GRUB-loaded DSDT warned about above is disabled now (after the reboot)"
+    update_grub
+    # moved last: until grub.cfg is regenerated, it still points at the cpio
+    backup /boot/fmbp-acpi-override.cpio
 }
 
 update_grub() {
@@ -185,6 +198,7 @@ update_grub() {
 }
 
 dsdt_install() {
+    [[ $INITRAMFS != none ]] || die "no supported initramfs generator (dracut, mkinitcpio, initramfs-tools): the DSDT can't be loaded at boot"
     secure_boot_on && die "Secure Boot is on: kernel lockdown may ignore ACPI table overrides. Disable it first (see dsdt/README.md)."
     local src=$DSDT_SOURCE share sku own=$STATE/dsdt-own
     if [[ $src = auto ]]; then
@@ -213,7 +227,6 @@ dsdt_install() {
     prebuilt)
         if [[ $DSDT_SOURCE = auto ]]; then log "Using a prebuilt DSDT (an override is active, so the stock table isn't readable)"
         else log "Using a prebuilt DSDT"; fi
-        rm -rf "$own" "$STATE/dsdt-fix.patch"
         share=$REPO/dsdt/prebuilt ;;
     *) die "unknown --dsdt-source '$src'" ;;
     esac
@@ -224,13 +237,10 @@ dsdt_install() {
     [[ -f $LIB/acpi/dsdt.aml ]] || die "no DSDT selected (see the messages above); on other hardware: echo global > /etc/honor-fmbp/dsdt-force"
     sku=$(dsdt_sku "$LIB/acpi/dsdt.aml")
     # dsdt-select keeps an existing selection when it can't detect the variant
-    cmp -s "$share/dsdt.$sku.aml" "$LIB/acpi/dsdt.aml" ||
+    [[ -f $share/dsdt.$sku.aml && $(sha256sum <"$share/dsdt.$sku.aml") = $(sha256sum <"$LIB/acpi/dsdt.aml") ]] ||
         die "the existing DSDT selection was kept instead of the $src table (see the messages above)"
+    [[ $src = prebuilt ]] && rm -rf "$own" "$STATE/dsdt-fix.patch"
     echo "$sku ${src/kept/own} $(date +%F)" > "$STATE/dsdt.info"
-    # only now that a table is selected: retiring a GRUB-loaded table without one would
-    # leave the machine without any override after the next GRUB update
-    retire_old_dsdt_setups
-    [[ ${GRUB_CHANGED:-0} = 1 ]] && log "the GRUB-loaded DSDT warned about above is disabled now (after the reboot)"
 
     case $INITRAMFS in
     dracut)
@@ -244,10 +254,16 @@ dsdt_install() {
     initramfs-tools)
         install -Dm755 "$REPO/dsdt/initramfs/initramfs-tools-honor-fmbp-dsdt" /etc/initramfs-tools/hooks/honor-fmbp-dsdt ;;
     esac
+    if [[ $INITRAMFS = mkinitcpio ]] && grep -Eqs '^[[:space:]]*[A-Za-z_]*config=' /etc/mkinitcpio.d/*.preset; then
+        warn "a preset in /etc/mkinitcpio.d sets a config (-c): mkinitcpio then skips mkinitcpio.conf.d, so add acpi_override to HOOKS in that config"
+    fi
+    retire_old_initramfs_setups
     log "Regenerating initramfs"
     regen_initramfs
+    # only now that the images have our table: retiring a GRUB-loaded table earlier would
+    # leave the machine without any override if the rebuild failed
+    retire_old_grub_setups
     log "DSDT installed ($sku, $src) — active after reboot. Check: journalctl -k -b | grep 'Table Upgrade'"
-    update_grub
     if [[ $INITRAMFS = mkinitcpio ]]; then
         log "Rescue: the fallback image has the override too; to keep one without it, see docs/install/arch.md (DSDT override: -S acpi_override)."
     else
@@ -256,9 +272,12 @@ dsdt_install() {
 }
 
 dsdt_uninstall() {
-    # Clean up the mkinitcpio post hook and CPIO installed before b589062
-    # (dsdt: switch mkinitcpio to native acpi_override hook).
-    rm -f /etc/initcpio/post/10-acpi-override "$LIB/acpi-override.cpio"
+    # same opt-in as the packages: on BIOS 1.13/1.16 the stock table boots without NVMe
+    if [[ $(cat /sys/class/dmi/id/sys_vendor 2>/dev/null) = HONOR && $(cat /sys/class/dmi/id/product_name 2>/dev/null) = FMB-P &&
+          -f $LIB/acpi/dsdt.aml && ! -e /etc/honor-fmbp/allow-dsdt-removal ]]; then
+        die "refusing to remove the DSDT override on an FMB-P: on BIOS 1.13/1.16 the machine then boots without NVMe. To remove it anyway: sudo mkdir -p /etc/honor-fmbp && sudo touch /etc/honor-fmbp/allow-dsdt-removal"
+    fi
+    rm -f /etc/initcpio/post/10-acpi-override "$LIB/acpi-override.cpio"   # before b589062
     rm -f /etc/dracut.conf.d/10-honor-fmbp-dsdt.conf \
           /etc/initcpio/acpi_override/honor-fmbp.aml /etc/mkinitcpio.conf.d/zz-honor-fmbp-local.conf \
           /etc/initramfs-tools/hooks/honor-fmbp-dsdt "$STATE/dsdt.info" "$STATE/dsdt-fix.patch"
