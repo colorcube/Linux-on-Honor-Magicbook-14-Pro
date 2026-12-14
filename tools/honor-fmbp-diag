@@ -319,7 +319,9 @@ while read -r n v; do PKG[$n]=$v; done < <(pkgvers \
     libfprint libfprint-2-2 fprintd firmware-sof-signed thermald power-profiles-daemon tuned-ppd \
     dracut initramfs-tools)
 
-PERF_UNIT=$(systemctl is-active honor-perf.service 2>/dev/null)
+PERF_UNIT="not installed"   # is-active says "inactive" for units that don't exist
+systemctl list-unit-files honor-perf.service >/dev/null 2>&1 &&
+    PERF_UNIT=$(systemctl is-active honor-perf.service 2>/dev/null)
 THERMALD_ARGS=""
 if pid=$(pidof -s thermald 2>/dev/null); then
     THERMALD_ARGS=$(tr '\0' ' ' <"/proc/$pid/cmdline" 2>/dev/null)
@@ -352,7 +354,7 @@ fi
     finding "The touchscreen's ghost device is not inhibited: the udev rule (honor-fmbp-udev) is missing or didn't run."
 [[ $TP_GHOST_STATE == *"NOT mapped" ]] &&
     finding "The Goodix touchpad's stuck brightness/mic-mute keys are not mapped: the hwdb (honor-fmbp-udev) is missing, so the screen brightness can jump."
-[[ -n $TP_GHOST && $TP_GHOST != *"27C6:01E0"* ]] &&
+((FMBP)) && [[ -n $TP_GHOST && $TP_GHOST != *"27C6:01E0"* ]] &&
     finding "Touchpad vendor collection \"$TP_GHOST\" is not known to the project: please report it, especially if keys fire on their own."
 if ((FMBP && UNKNOWN_KEYS > 0)) && [[ $KBD_HWDB == "not applied" ]]; then
     finding "$UNKNOWN_KEYS \"Unknown key pressed\" messages this boot: the keyboard hwdb for the dummy scancodes (honor-fmbp-udev) is not applied."
@@ -379,7 +381,11 @@ if ((FMBP && KGE73)) && [[ $(platform_profiles) != *huawei-wmi* ]]; then
 fi
 MMIO_PL2=$(awk '{printf "%.0f", $1 / 1e6}' /sys/class/powercap/intel-rapl-mmio:0/constraint_1_power_limit_uw 2>/dev/null)
 if ((FMBP)) && [[ $PERF_UNIT != active && -n $MMIO_PL2 ]] && ((MMIO_PL2 <= 50)); then
-    finding "Package power is limited to ${MMIO_PL2} W under load (RAPL MMIO PL2), and the EC clamps it at 50 W without the DTT keep-alive: honor-fmbp-perf lifts both (Secure Boot off; docs/hardware/performance.md)."
+    if [[ $PERF_UNIT == "not installed" ]]; then
+        finding "Package power is limited to ${MMIO_PL2} W under load (RAPL MMIO PL2), and the EC clamps it at 50 W without the DTT keep-alive: honor-fmbp-perf lifts both (Secure Boot off; docs/hardware/performance.md)."
+    else
+        finding "Package power is limited to ${MMIO_PL2} W under load: honor-perf.service is installed but $PERF_UNIT (systemctl status honor-perf; Secure Boot must be off)."
+    fi
 fi
 if [[ -n ${PKG[honor-fmbp-perf]} || $PERF_UNIT == active ]]; then
     ((LOCKED)) &&

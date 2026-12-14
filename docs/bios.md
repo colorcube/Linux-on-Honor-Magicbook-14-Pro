@@ -45,7 +45,7 @@ The two known variants have identical DSDT logic. Only six NVS base addresses di
 (GNVS at `0x67E09018` vs. `0x67E19018`). These addresses are **assigned at boot**, so
 the difference may come from the memory configuration (RAM size) rather than the
 region. That would explain why a Chinese unit needed the "global" table (#15). Please
-report your variant together with the RAM size (`honor-fmbp-diag` shows both). If your
+report your variant together with the RAM size (`sudo honor-fmbp-diag` shows both). If your
 addresses match neither variant, the package doesn't select a table. In that case,
 build one from your own firmware with `dsdt/build.sh`.
 
