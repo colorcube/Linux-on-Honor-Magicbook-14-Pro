@@ -12,7 +12,8 @@ Test reports are the most valuable contribution, especially for:
 - **distributions other than Fedora** (Arch, Ubuntu, openSUSE, …)
 
 Open an issue with the "Test report" template. Include the output of
-`sudo tools/honor-fmbp-diag` and say what worked and what didn't. Results go into
+`sudo honor-fmbp-diag` (from the packages) or `sudo tools/honor-fmbp-diag` (from a
+checkout) and say what worked and what didn't. Results go into
 [docs/testing.md](docs/testing.md) with your name.
 
 ## Fixes and code

@@ -50,7 +50,7 @@ Disable **Secure Boot** in the firmware (F2) first. Then:
 sudo dnf copr enable colorcube/honor-fmbp
 sudo dnf install honor-magicbook-pro-14
 sudo reboot
-honor-fmbp-diag
+sudo honor-fmbp-diag
 ```
 
 The first installation takes a few minutes: three kernel modules are built with DKMS
@@ -72,7 +72,7 @@ git clone https://github.com/colorcube/Linux-on-Honor-Magicbook-14-Pro.git
 cd Linux-on-Honor-Magicbook-14-Pro
 ./packaging/arch/install.sh
 sudo reboot
-honor-fmbp-diag
+sudo honor-fmbp-diag
 ```
 
 > Match the headers package to your kernel (`linux-headers` for `linux`,
@@ -97,8 +97,8 @@ please open an issue.
 
 ## Reporting problems
 
-Please attach the output of `sudo tools/honor-fmbp-diag` and state the BIOS version and
-whether your unit is global or Chinese. Check [docs/testing.md](docs/testing.md) first,
+Please attach the output of `sudo honor-fmbp-diag` (or `sudo tools/honor-fmbp-diag` from
+a checkout) and state the BIOS version and whether your unit is global or Chinese. Check [docs/testing.md](docs/testing.md) first,
 and add your own results there.
 
 ## Machine
