@@ -7,13 +7,15 @@ static HDR metadata type 1, BT.2020, and additional detailed timings.
 
 ## Enable
 
-Install `honor-fmbp-edid` or copy `edp-hdr.bin` to
-`/usr/lib/firmware/edid/honor-fmbp/edp-hdr.bin`. Confirm that your internal panel
+On Arch, install the `honor-fmbp-edid` package
+([`packaging/arch/honor-fmbp-edid`](../../packaging/arch/honor-fmbp-edid/)). Other
+distributions have no package: copy `edp-hdr.bin` to
+`/usr/lib/firmware/edid/honor-fmbp/edp-hdr.bin` and follow the manual steps below. Confirm that your internal panel
 matches the hardware described in issue #16 before enabling it.
 
 ### GRUB
 
-Installing `honor-fmbp-edid` on a standard GRUB setup (`/boot/grub/grub.cfg`)
+Installing the Arch package `honor-fmbp-edid` on a standard GRUB setup (`/boot/grub/grub.cfg`)
 configures the override for `eDP-1` automatically, regenerates GRUB, and rebuilds the
 initramfs. Reboot once it finishes.
 
@@ -52,7 +54,7 @@ edid-decode /sys/class/drm/card*-eDP-1/edid
 
 ## Rollback
 
-- **GRUB (packaged):** uninstall `honor-fmbp-edid` and reboot after GRUB and the
+- **GRUB (Arch package):** uninstall `honor-fmbp-edid` and reboot after GRUB and the
   initramfs finish rebuilding.
 - **Manual / systemd-boot and others:** remove `drm.edid_firmware=...` from your boot
   entry (and `/etc/dracut.conf.d/honor-fmbp-edid.conf` if created), rebuild your boot

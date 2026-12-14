@@ -8,7 +8,7 @@ Every contribution is welcome: test reports, fixes, documentation, packages.
 Test reports are the most valuable contribution, especially for:
 
 - **Chinese units** (`dsdt.chinese.aml` is untested on hardware)
-- **BIOS 1.16 / 1.17**
+- **BIOS versions other than 1.13 and 1.18** (1.16, 1.17, and anything newer than 1.18)
 - **distributions other than Fedora** (Arch, Ubuntu, openSUSE, …)
 
 Open an issue with the "Test report" template. Include the output of
