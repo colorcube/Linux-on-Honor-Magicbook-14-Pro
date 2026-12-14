@@ -36,8 +36,12 @@ The `mode` attribute switches between reactive and steady. To install the module
 ```sh
 sudo cp -r . /usr/src/honor-fmbp-kbdlight-1.1
 sudo dkms install honor-fmbp-kbdlight/1.1
-sudo install -m644 honor-fmbp-kbdlight.conf /etc/modules-load.d/   # load at boot until DMI autoload is confirmed
+sudo install -m644 honor-fmbp-kbdlight.conf /etc/modules-load.d/   # optional: udev also autoloads it by DMI (since 1.1.0)
 ```
+
+UPower (and with it the desktop's slider and OSD) only looks for the LED when it starts.
+After loading the module by hand, restart it, and on KDE powerdevil too (a reboot does
+both): `sudo systemctl restart upower`, `systemctl --user restart plasma-powerdevil`.
 
 Tested: Fedora 44, kernel 7.3 (0/50/100 % via Fn+Space and the KDE slider).
 
