@@ -138,6 +138,28 @@ install -Dm755 packaging/fedora/honor-fmbp/honor-fmbp-dkms %{buildroot}%{_libexe
 # also warns when GRUB loads another DSDT that would shadow ours
 %{_sbindir}/honor-fmbp-dsdt-select || :
 
+%preun dsdt
+# Erasing it drops the DSDT from the next initramfs. On BIOS 1.13/1.16 the stock table
+# aborts loading and the machine boots without NVMe, and `dnf remove honor-magicbook-pro-14`
+# takes this package along (clean_requirements_on_remove). Refuse on an FMB-P with a
+# selected table unless the admin opts in, like the Debian package; a failing %%preun
+# stops rpm from erasing it.
+if [ "$1" -eq 0 ] && [ "$(cat /sys/class/dmi/id/sys_vendor 2>/dev/null)" = HONOR ] &&
+   [ "$(cat /sys/class/dmi/id/product_name 2>/dev/null)" = FMB-P ] &&
+   [ -s %{_prefix}/lib/%{name}/acpi/dsdt.aml ] &&
+   [ ! -e %{_sysconfdir}/honor-fmbp/allow-dsdt-removal ]; then
+    cat >&2 <<'EOF'
+
+honor-fmbp-dsdt: REFUSING to remove the corrected DSDT on this HONOR FMB-P.
+  Without it the next initramfs has no DSDT override: on BIOS 1.13/1.16 the machine
+  boots WITHOUT NVMe, on 1.17 and later the touchscreen stops working.
+  Keep it when removing honor-magicbook-pro-14:  sudo dnf mark user honor-fmbp-dsdt
+  To remove it anyway:  sudo mkdir -p /etc/honor-fmbp && sudo touch /etc/honor-fmbp/allow-dsdt-removal
+
+EOF
+    exit 1
+fi
+
 %postun dsdt
 if [ "$1" -eq 0 ]; then
     msg="honor-fmbp-dsdt removed: after the next reboot the touchpad, touchscreen and USB-C need the DSDT override again (reinstall honor-fmbp-dsdt)."

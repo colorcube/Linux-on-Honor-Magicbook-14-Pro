@@ -25,8 +25,8 @@
 #   --yes          don't ask        --skip-deps   don't install packages
 #   --force        skip the DMI check (for testing only)
 #
-# Tested: Fedora 44 (dracut). Arch (mkinitcpio) and Debian/Ubuntu (initramfs-tools)
-# paths are best-effort; please report results.
+# Tested: Fedora 44 (dracut). Arch (mkinitcpio) and Debian/Ubuntu (initramfs-tools or
+# dracut) paths are best-effort; please report results.
 
 set -euo pipefail
 
@@ -64,7 +64,16 @@ detect_platform() {
     elif command -v pacman >/dev/null;  then PKG=pacman
     elif command -v apt-get >/dev/null; then PKG=apt
     else PKG=none; fi
-    if   command -v dracut >/dev/null && [[ ! -d /etc/initramfs-tools ]]; then INITRAMFS=dracut
+    # the generator that builds the images this machine boots, not just one that is present
+    if [[ $PKG = apt ]]; then
+        # dracut replaces initramfs-tools, but /etc/initramfs-tools (initramfs-tools-core,
+        # conffiles) stays behind: the installed dracut package decides
+        if dpkg-query -W -f '${Status}' dracut 2>/dev/null | grep -q 'ok installed'; then INITRAMFS=dracut
+        elif command -v update-initramfs >/dev/null; then INITRAMFS=initramfs-tools
+        else INITRAMFS=none; fi
+    # Arch with both installed: the mkinitcpio presets build the images the bootloader uses
+    elif command -v mkinitcpio >/dev/null && compgen -G '/etc/mkinitcpio.d/*.preset' >/dev/null; then INITRAMFS=mkinitcpio
+    elif command -v dracut >/dev/null;           then INITRAMFS=dracut
     elif command -v mkinitcpio >/dev/null;       then INITRAMFS=mkinitcpio
     elif command -v update-initramfs >/dev/null; then INITRAMFS=initramfs-tools
     else INITRAMFS=none; fi
@@ -149,6 +158,12 @@ retire_old_dsdt_setups() {
     # earlier installer versions (PR #21)
     backup /etc/dracut.conf.d/99-fmbp-acpi-override.conf
     [[ -d /etc/acpi-override ]] && { install -d "$BACKUP/etc"; mv /etc/acpi-override "$BACKUP/etc/acpi-override.$(date +%Y%m%d%H%M%S)"; }
+    # grub.cfg lists that cpio on every initrd line: without regenerating it, GRUB finds no
+    # initrd once the cpio is gone, and the kernel can't mount root
+    if [[ -e /boot/fmbp-acpi-override.cpio ]] ||
+       grep -qs '^GRUB_EARLY_INITRD_LINUX_CUSTOM="fmbp-acpi-override.cpio"' /etc/default/grub; then
+        GRUB_CHANGED=1
+    fi
     backup /boot/fmbp-acpi-override.cpio
     sed -i '/^GRUB_EARLY_INITRD_LINUX_CUSTOM="fmbp-acpi-override.cpio"/d' /etc/default/grub 2>/dev/null || true
     # acpi_call touchscreen workarounds are obsolete with the DSDT power resource
@@ -171,12 +186,20 @@ update_grub() {
 
 dsdt_install() {
     secure_boot_on && die "Secure Boot is on: kernel lockdown may ignore ACPI table overrides. Disable it first (see dsdt/README.md)."
-    local src=$DSDT_SOURCE share sku
+    local src=$DSDT_SOURCE share sku own=$STATE/dsdt-own
     if [[ $src = auto ]]; then
-        dsdt_overridden && src=prebuilt || src=own
+        if ! dsdt_overridden; then src=own
+        # with an override active the stock table isn't readable: keep a table built from this
+        # machine's firmware rather than replacing it with the prebuilt one (from BIOS 1.13)
+        elif [[ $(cut -d' ' -f2 "$STATE/dsdt.info" 2>/dev/null) = own ]] && compgen -G "$own/dsdt.*.aml" >/dev/null; then
+            src=kept
+        else src=prebuilt; fi
     fi
     install -d "$LIB/acpi" "$STATE"
     case $src in
+    kept)
+        log "Keeping the DSDT built from this machine's firmware (after a BIOS update: boot once without the override, then --dsdt-source own)"
+        share=$own ;;
     own)
         dsdt_overridden && die "the DSDT in /sys is already an override; use --dsdt-source prebuilt (or boot once without it)"
         log "Building the DSDT from this machine's firmware"
@@ -185,10 +208,12 @@ dsdt_install() {
         # both variants where possible, so a forced variant (dsdt-force) is there too
         "$REPO/dsdt/build.sh" --out "$DSDT_TMP"
         install -m644 "$DSDT_TMP/fix.patch" "$STATE/dsdt-fix.patch"
-        share=$DSDT_TMP ;;
+        rm -rf "$own"; install -d "$own"; cp "$DSDT_TMP"/dsdt.*.aml "$own/"   # kept for later runs
+        share=$own ;;
     prebuilt)
         if [[ $DSDT_SOURCE = auto ]]; then log "Using a prebuilt DSDT (an override is active, so the stock table isn't readable)"
         else log "Using a prebuilt DSDT"; fi
+        rm -rf "$own" "$STATE/dsdt-fix.patch"
         share=$REPO/dsdt/prebuilt ;;
     *) die "unknown --dsdt-source '$src'" ;;
     esac
@@ -201,7 +226,7 @@ dsdt_install() {
     # dsdt-select keeps an existing selection when it can't detect the variant
     cmp -s "$share/dsdt.$sku.aml" "$LIB/acpi/dsdt.aml" ||
         die "the existing DSDT selection was kept instead of the $src table (see the messages above)"
-    echo "$sku $src $(date +%F)" > "$STATE/dsdt.info"
+    echo "$sku ${src/kept/own} $(date +%F)" > "$STATE/dsdt.info"
     # only now that a table is selected: retiring a GRUB-loaded table without one would
     # leave the machine without any override after the next GRUB update
     retire_old_dsdt_setups
@@ -213,8 +238,9 @@ dsdt_install() {
     mkinitcpio)
         # the drop-in adds the acpi_override hook while a table is in an override directory
         install -Dm644 "$LIB/acpi/dsdt.aml" /etc/initcpio/acpi_override/honor-fmbp.aml
-        # not the Arch package's 50-honor-fmbp.conf; the drop-in doesn't add the hook twice
-        install -Dm644 "$REPO/dsdt/initramfs/mkinitcpio-honor-fmbp.conf" /etc/mkinitcpio.conf.d/49-honor-fmbp-local.conf ;;
+        # not the Arch package's 50-honor-fmbp.conf; the drop-in doesn't add the hook twice.
+        # zz-: drop-ins are sourced in order, and a later one that sets HOOKS=(...) drops the hook
+        install -Dm644 "$REPO/dsdt/initramfs/mkinitcpio-honor-fmbp.conf" /etc/mkinitcpio.conf.d/zz-honor-fmbp-local.conf ;;
     initramfs-tools)
         install -Dm755 "$REPO/dsdt/initramfs/initramfs-tools-honor-fmbp-dsdt" /etc/initramfs-tools/hooks/honor-fmbp-dsdt ;;
     esac
@@ -234,8 +260,9 @@ dsdt_uninstall() {
     # (dsdt: switch mkinitcpio to native acpi_override hook).
     rm -f /etc/initcpio/post/10-acpi-override "$LIB/acpi-override.cpio"
     rm -f /etc/dracut.conf.d/10-honor-fmbp-dsdt.conf \
-          /etc/initcpio/acpi_override/honor-fmbp.aml /etc/mkinitcpio.conf.d/49-honor-fmbp-local.conf \
-          /etc/initramfs-tools/hooks/honor-fmbp-dsdt "$STATE/dsdt.info"
+          /etc/initcpio/acpi_override/honor-fmbp.aml /etc/mkinitcpio.conf.d/zz-honor-fmbp-local.conf \
+          /etc/initramfs-tools/hooks/honor-fmbp-dsdt "$STATE/dsdt.info" "$STATE/dsdt-fix.patch"
+    rm -rf "$STATE/dsdt-own"
     rm -rf "$LIB/acpi"
     # older install.sh versions had users add acpi_override to HOOKS; without a table the
     # hook fails the build

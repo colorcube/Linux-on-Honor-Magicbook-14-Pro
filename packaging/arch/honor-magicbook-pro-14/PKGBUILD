@@ -14,7 +14,7 @@ pkgdesc="Support for the HONOR MagicBook Pro 14 2025 (FMB-P): corrected DSDT, ud
 arch=('x86_64')
 license=('GPL-2.0-or-later' 'GPL-2.0-only' 'CC-BY-4.0' 'LicenseRef-OEM-firmware-derived')
 url="https://github.com/colorcube/Linux-on-Honor-Magicbook-14-Pro"
-depends=('bash' 'coreutils' 'dkms' 'systemd')
+depends=('bash' 'coreutils' 'dkms' 'sof-firmware' 'systemd')
 makedepends=('git' 'make')
 optdepends=('mkinitcpio: automatically include the selected DSDT in boot images'
             'acpica: build a DSDT from the original firmware table'

@@ -59,6 +59,10 @@ sudo dnf distro-sync libfprint
 
 **Uninstall:** `sudo dnf remove 'honor-fmbp-*' huawei-wmi-fmbp-dkms honor-magicbook-pro-14 && sudo dnf distro-sync libfprint`.
 
+On an FMB-P, removing `honor-fmbp-dsdt` fails on purpose: without the override, BIOS
+1.13 and 1.16 boot without NVMe. To remove it anyway (for the rescue as well), first run
+`sudo mkdir -p /etc/honor-fmbp && sudo touch /etc/honor-fmbp/allow-dsdt-removal`.
+
 ## 3. Alternative: `install.sh` (without packages)
 
 Use this if you don't want the COPR. Don't combine it with the packages.
