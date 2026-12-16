@@ -21,7 +21,7 @@ Verified on Fedora 44 (KDE), kernel 7.3, BIOS 1.13 global.
 sudo dnf copr enable colorcube/honor-fmbp
 sudo dnf install honor-magicbook-pro-14
 sudo reboot
-honor-fmbp-diag
+sudo honor-fmbp-diag
 ```
 
 **The first installation takes a few minutes. Don't abort it.** DKMS builds three

@@ -433,7 +433,7 @@ print_next_steps() {
         printf '  %d. Reboot your system:         %ssudo reboot%s\n'       "$((n++))" "$C_CYAN" "$C_RESET"
     fi
     if (( install_main )); then
-        printf '  %d. Verify after reboot:        %shonor-fmbp-diag%s\n'   "$((n++))" "$C_CYAN" "$C_RESET"
+        printf '  %d. Verify after reboot:        %ssudo honor-fmbp-diag%s\n'   "$((n++))" "$C_CYAN" "$C_RESET"
     fi
     if [[ -n $fp_id ]]; then
         printf '  %d. Enroll your fingerprint:    %sfprintd-enroll%s\n'    "$((n++))" "$C_CYAN" "$C_RESET"

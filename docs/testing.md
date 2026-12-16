@@ -1,7 +1,7 @@
 # Test log
 
 Results of testing the fixes in this repository on real hardware. Please add your own
-results through an issue or PR, and include the output of `tools/honor-fmbp-diag`.
+results through an issue or PR, and include the output of `sudo honor-fmbp-diag` (or `sudo tools/honor-fmbp-diag` from a checkout).
 
 ## Test machines
 
