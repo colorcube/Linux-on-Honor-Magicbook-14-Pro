@@ -1,0 +1,13 @@
+#!/bin/sh
+set -e
+
+case "$1" in
+purge)
+    # the dconf preset is a conffile: it stays (and stays active) until purge
+    if command -v dconf >/dev/null 2>&1; then dconf update || true; fi
+    ;;
+esac
+
+#DEBHELPER#
+
+exit 0

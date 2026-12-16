@@ -1,0 +1,33 @@
+#!/bin/sh
+set -e
+
+case "$1" in
+configure)
+    # The removal opt-in is one-shot: a reinstalled or upgraded package is protected again.
+    rm -f /etc/honor-fmbp/allow-dsdt-removal
+    # Up to 1.0.5 (ppa:drphilth/honor-fmbp) the selection lived in /usr/share/honor-fmbp/acpi
+    # (plus a dsdt.aml symlink). Carry it over so an active override keeps its variant.
+    old=/usr/share/honor-fmbp/acpi/dsdt.aml
+    new=/usr/lib/honor-fmbp/acpi/dsdt.aml
+    force=""
+    if [ -n "$2" ] && dpkg --compare-versions "$2" lt 1.0.8~; then
+        if [ -f "$old" ] && [ ! -e "$new" ]; then
+            mkdir -p "${new%/*}"
+            cp -f "$old" "$new"
+        fi
+        rm -rf /usr/share/honor-fmbp/acpi
+        rm -f /usr/share/honor-fmbp/dsdt.aml
+        # images built during this upgrade, before the selection moved, lack the table
+        force=--force-initramfs
+    fi
+
+    # Selects the global/Chinese table and rebuilds the initramfs if the selection changed
+    /usr/sbin/honor-fmbp-dsdt-select $force ||
+        echo "honor-fmbp-dsdt: selecting the DSDT or rebuilding the initramfs failed (see above); the override may be inactive. Fix it, then run: sudo honor-fmbp-dsdt-select" >&2
+    # (it also warns when GRUB loads another DSDT that would shadow ours)
+    ;;
+esac
+
+#DEBHELPER#
+
+exit 0

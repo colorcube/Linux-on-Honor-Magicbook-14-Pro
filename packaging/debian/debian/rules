@@ -1,0 +1,29 @@
+#!/usr/bin/make -f
+# SPDX-License-Identifier: GPL-2.0-or-later
+# SPDX-FileCopyrightText: 2026 Philip Walsh (drphilth) — https://github.com/drphilth/honor-magicbook-pro-14-ubuntu
+# SPDX-FileCopyrightText: 2026 René Fritz and the Linux-on-Honor-Magicbook-14-Pro contributors
+#
+# Debian/Ubuntu packages for the HONOR MagicBook Pro 14 2025 (FMB-P). The file layout
+# follows packaging/fedora/honor-fmbp/honor-fmbp.spec; build with packaging/debian/build.sh,
+# which places this directory at the top of the source tree.
+
+%:
+	dh $@ --with dkms
+
+# Files shared with the Fedora and Arch packages: Makefile in the repository root. They go
+# to debian/tmp and the *.install files assign them to packages; dh_missing fails the build
+# on a file that no package picks up. Only the Debian-specific ones are listed here.
+override_dh_auto_install:
+	$(MAKE) install DESTDIR=$(CURDIR)/debian/tmp
+	install -Dm644 dsdt/initramfs/dracut-10-honor-fmbp-dsdt.conf debian/honor-fmbp-dsdt/usr/lib/dracut/dracut.conf.d/10-honor-fmbp-dsdt.conf
+	install -Dm755 dsdt/initramfs/initramfs-tools-honor-fmbp-dsdt debian/honor-fmbp-dsdt/usr/share/initramfs-tools/hooks/honor-fmbp-dsdt
+	install -Dm644 fixes/battery/gnome-battery-health-charging.dconf debian/honor-fmbp-battery/etc/dconf/db/local.d/00-honor-fmbp-battery
+
+override_dh_dkms:
+	dh_dkms -phonor-fmbp-hwmon-dkms    -- fixes/honor-fmbp-hwmon/dkms.conf
+	dh_dkms -phonor-fmbp-kbdlight-dkms -- fixes/honor-fmbp-kbdlight/dkms.conf
+	dh_dkms -phuawei-wmi-fmbp-dkms     -- fixes/huawei-wmi-dkms/dkms.conf
+
+# honor-fmbp-dsdt-select rebuilds the initramfs when the selection changes (postinst) or
+# is removed (prerm); debhelper's update-initramfs trigger would only rebuild it again.
+override_dh_installinitramfs:
