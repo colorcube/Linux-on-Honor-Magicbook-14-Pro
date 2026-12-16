@@ -8,7 +8,7 @@
 %global wmi_ver      7.3.1
 
 Name:           honor-fmbp
-Version:        1.1.0
+Version:        1.1.1
 Release:        1%{?dist}
 Summary:        Linux support for the HONOR MagicBook Pro 14 2025 (FMB-P)
 License:        GPL-2.0-or-later AND GPL-2.0-only AND CC-BY-4.0 AND LicenseRef-OEM-firmware-derived
@@ -265,6 +265,18 @@ modprobe honor-fmbp-kbdlight >/dev/null 2>&1 || :
 %{_usrsrc}/huawei-wmi-fmbp-%{wmi_ver}/
 
 %changelog
+* Wed Dec 16 2026 René Fritz <13253123+colorcube@users.noreply.github.com> - 1.1.1-1
+- dsdt: refuse to erase honor-fmbp-dsdt on an FMB-P with a selected table unless
+  /etc/honor-fmbp/allow-dsdt-removal exists (one-shot), so removing the metapackage
+  can't leave the next boot without NVMe (mrueg, #63)
+- install via the shared Makefile, same file list as the Arch package (mrueg, #63)
+- DKMS helper: drop the previous DKMS version of a module after a version bump
+  (mrueg, #64)
+- battery: the udev rule starts the service only while it is enabled (mrueg, #64)
+- kbdlight: keep the Fn+Space level across suspend; poll_ms read-only (mrueg, #64)
+- diag: findings, performance and sleep sections, module sources (mrueg, #61)
+- battery-probe: restore the previous thresholds, safe log file (mrueg, #62)
+
 * Thu Dec 10 2026 René Fritz <13253123+colorcube@users.noreply.github.com> - 1.1.0-1
 - huawei-wmi: on kernel 7.3, Fuwei Xie's platform_profile series v5: the desktop
   power mode (KDE/GNOME, tuned-ppd) switches Smart Mode / High Performance, Fn+P
