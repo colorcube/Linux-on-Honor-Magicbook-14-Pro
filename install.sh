@@ -23,7 +23,7 @@
 #   --dsdt-source auto|own|prebuilt   auto (default): build from this machine's firmware
 #                 table if it is unmodified, otherwise use the prebuilt table for the SKU
 #   --yes          don't ask        --skip-deps   don't install packages
-#   --force        skip the DMI check (for testing only)
+#   --force        skip the DMI and installed-package checks (for testing only)
 #
 # Tested: Fedora 44 (dracut). Arch (mkinitcpio) and Debian/Ubuntu (initramfs-tools)
 # paths are best-effort; please report results.
@@ -69,6 +69,23 @@ detect_platform() {
     elif command -v update-initramfs >/dev/null; then INITRAMFS=initramfs-tools
     else INITRAMFS=none; fi
     [[ $PKG = dnf ]] || warn "only Fedora is verified on hardware; $PKG/$INITRAMFS is best-effort"
+    local pkgs; pkgs=$(packaged | paste -sd' ' || true)  # rpm/pacman/dpkg-query fail for missing packages
+    if [[ -n $pkgs ]]; then
+        # this script writes (and removes) the same DKMS sources, DSDT and configs the packages own
+        [[ $FORCE = 1 ]] || die "the distribution packages are installed ($pkgs); don't combine them with install.sh. To switch to install.sh, remove the packages first."
+        warn "distribution packages installed ($pkgs), continuing because of --force"
+    fi
+}
+
+packaged() { # installed packages built from this repository
+    local names="honor-magicbook-pro-14 honor-fmbp-dsdt honor-fmbp-udev honor-fmbp-battery
+                 honor-fmbp-hwmon-dkms honor-fmbp-kbdlight-dkms huawei-wmi-fmbp-dkms"
+    # shellcheck disable=SC2086  # one argument per package
+    case $PKG in
+    dnf)    rpm -q --qf '%{NAME}\n' $names 2>/dev/null | grep -v ' ' ;;
+    pacman) pacman -Qq $names 2>/dev/null ;;
+    apt)    dpkg-query -W -f '${db:Status-Abbrev} ${Package}\n' $names 2>/dev/null | awk '$1 ~ /^[ih]i/ {print $2}' ;;
+    esac
 }
 
 secure_boot_on() {
@@ -275,7 +292,12 @@ dkms_del() {
     dkms remove "$n/$v" --all 2>/dev/null || true
     rm -rf "/usr/src/$n-$v"
 }
-dkms_st() { local n st; n=$(dkms_name "$1"); st=$(dkms status "$n" 2>/dev/null || true); grep -m1 installed <<<"$st" || echo "-"; }
+dkms_st() { # the running kernel's entry: a build for another kernel doesn't load here
+    local n st k; n=$(dkms_name "$1") k=$(uname -r)
+    st=$(dkms status -k "$k" "$n" 2>/dev/null || true)
+    grep -m1 ': installed' <<<"$st" && return
+    if grep -q ': installed' <<<"$(dkms status "$n" 2>/dev/null)"; then echo "not built for $k (only other kernels)"; else echo "-"; fi
+}
 
 wmi_install()      { dkms_add huawei-wmi-dkms; modprobe -r huawei_wmi 2>/dev/null || true; modprobe huawei-wmi || warn "load failed, will load on next boot"; }
 wmi_uninstall()    { dkms_del huawei-wmi-dkms; }
@@ -292,9 +314,14 @@ kbdlight_status()  { dkms_st honor-fmbp-kbdlight; }
 battery_mode() { # EC charge mode via the read-only WMI query \GBCM: 0 = not armed, 1-3 = preset
     local d=/sys/kernel/debug/huawei-wmi
     mountpoint -q /sys/kernel/debug || mount -t debugfs none /sys/kernel/debug 2>/dev/null || return 1
-    [[ -w $d/arg ]] || return 1
-    printf 0x1603 > $d/arg
-    cat $d/call 2>/dev/null | tr -d ' \n' | sed -n 's/.*},{0x[0-9a-f]*,0x\([0-9a-f]*\),.*/\1/p'
+    # fails when debugfs or the WMI call isn't accessible (lockdown refuses it even for root)
+    local out
+    printf 0x1603 2>/dev/null > $d/arg || return 1
+    out=$(cat $d/call 2>/dev/null) || return 1
+    # reply: 4 reserved bytes, status, mode. huawei-wmi prints it as [{4 bytes},{status,mode,...}],
+    # or as one flat {4 bytes,status,mode,...} (kernel 7.3 source with the platform_profile
+    # series); without the brackets both are one list with the mode in field 6
+    tr -d ' \n[]{}' <<<"$out" | awk -F, 'NF >= 6 {sub(/^0x/, "", $6); print $6}'
 }
 battery_install() {
     log "Installing battery charge-limit service"
@@ -306,9 +333,13 @@ battery_install() {
     systemctl enable honor-fmbp-battery.service
     systemctl restart honor-fmbp-battery.service
     sleep 2
-    local m; m=$(battery_mode || true)
+    local m
+    if ! m=$(battery_mode); then
+        warn "could not read the EC charge mode (huawei-wmi debugfs not accessible; lockdown/Secure Boot?)"
+        return 0
+    fi
     case $m in
-    "")     warn "could not read the EC charge mode (huawei-wmi debugfs missing)" ;;
+    "")     warn "could not read the EC charge mode (unexpected huawei-wmi reply)" ;;
     00|0)   warn "EC did NOT arm the limit: only 40 70, 70 90 and 95 100 are enforced (edit /etc/default/honor-fmbp-battery)" ;;
     *)      log "EC armed the charge limit (mode $m)" ;;
     esac
