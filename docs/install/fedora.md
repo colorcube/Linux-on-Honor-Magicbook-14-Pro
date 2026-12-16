@@ -21,7 +21,7 @@ Verified on Fedora 44 (KDE), kernel 7.3, BIOS 1.13 global.
 sudo dnf copr enable colorcube/honor-fmbp
 sudo dnf install honor-magicbook-pro-14
 sudo reboot
-honor-fmbp-diag
+sudo honor-fmbp-diag
 ```
 
 **The first installation takes a few minutes. Don't abort it.** DKMS builds three
@@ -58,6 +58,12 @@ sudo dnf distro-sync libfprint
 `sudo dnf remove honor-fmbp-dsdt`.
 
 **Uninstall:** `sudo dnf remove 'honor-fmbp-*' huawei-wmi-fmbp-dkms honor-magicbook-pro-14 && sudo dnf distro-sync libfprint`.
+
+On an FMB-P, removing `honor-fmbp-dsdt` fails on purpose: without the override, BIOS
+1.13 and 1.16 boot without NVMe. The same goes for `install.sh --uninstall`. To remove it
+anyway (for the rescue as well), first run
+`sudo mkdir -p /etc/honor-fmbp && sudo touch /etc/honor-fmbp/allow-dsdt-removal`. The
+package deletes that file again when it is installed or upgraded.
 
 ## 3. Alternative: `install.sh` (without packages)
 

@@ -8,11 +8,12 @@ Every contribution is welcome: test reports, fixes, documentation, packages.
 Test reports are the most valuable contribution, especially for:
 
 - **Chinese units** (`dsdt.chinese.aml` is untested on hardware)
-- **BIOS 1.16 / 1.17**
+- **BIOS 1.16 and 1.17** (more reports), and anything newer than 1.18
 - **distributions other than Fedora** (Arch, Ubuntu, openSUSE, …)
 
 Open an issue with the "Test report" template. Include the output of
-`sudo tools/honor-fmbp-diag` and say what worked and what didn't. Results go into
+`sudo honor-fmbp-diag` (from the packages) or `sudo tools/honor-fmbp-diag` (from a
+checkout) and say what worked and what didn't. Results go into
 [docs/testing.md](docs/testing.md) with your name.
 
 ## Fixes and code

@@ -24,8 +24,8 @@ With the reset skipped, the sensor returns proper identities. libfprint therefor
 still checks *which* enrolled finger matched, and no "trust the chip" fallback is
 needed.
 
-**Fedora:** build the RPM from [`../../packaging/fedora/libfprint/`](../../packaging/fedora/libfprint/).
-Later it will also come from the COPR.
+**Fedora:** the COPR ships it (`honor-magicbook-pro-14` recommends it). To build the RPM
+yourself, use [`../../packaging/fedora/libfprint/`](../../packaging/fedora/libfprint/).
 
 **Arch:** see [docs/install/arch.md](../../docs/install/arch.md#fingerprint).
 

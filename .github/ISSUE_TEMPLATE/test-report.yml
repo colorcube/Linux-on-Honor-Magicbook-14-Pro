@@ -5,7 +5,7 @@ labels: ["needs-triage"]
 body:
   - type: markdown
     attributes:
-      value: Thanks! Please run `sudo tools/honor-fmbp-diag` from this repository and paste the output below.
+      value: Thanks! Please run `sudo honor-fmbp-diag` (installed with the packages) or `sudo tools/honor-fmbp-diag` from a checkout of this repository, and paste the output below.
   - type: dropdown
     id: sku
     attributes:
@@ -32,5 +32,5 @@ body:
   - type: textarea
     id: diag
     attributes:
-      label: Output of `sudo tools/honor-fmbp-diag`
+      label: Output of `sudo honor-fmbp-diag`
       render: markdown

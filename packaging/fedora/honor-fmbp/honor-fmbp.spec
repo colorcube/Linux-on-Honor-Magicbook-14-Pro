@@ -8,13 +8,14 @@
 %global wmi_ver      7.3.1
 
 Name:           honor-fmbp
-Version:        1.1.0
+Version:        1.1.1
 Release:        1%{?dist}
 Summary:        Linux support for the HONOR MagicBook Pro 14 2025 (FMB-P)
 License:        GPL-2.0-or-later AND GPL-2.0-only AND CC-BY-4.0 AND LicenseRef-OEM-firmware-derived
 URL:            https://github.com/colorcube/Linux-on-Honor-Magicbook-14-Pro
 Source0:        %{url}/archive/v%{version}/%{name}-%{version}.tar.gz
 BuildArch:      noarch
+BuildRequires:  make
 BuildRequires:  systemd-rpm-macros
 
 %description
@@ -115,45 +116,51 @@ camera, Fn+P, Fn+R, keyboard backlight). Overrides the in-tree module.
 # nothing to build: DKMS builds the modules on the target, the DSDT is prebuilt
 
 %install
+# files shared with the other packages: Makefile in the repository root
+for m in honor-fmbp-hwmon:%{hwmon_ver} honor-fmbp-kbdlight:%{kbdlight_ver} huawei-wmi-dkms:%{wmi_ver}; do
+    test "$(sed -n 's/^PACKAGE_VERSION="\(.*\)"/\1/p' fixes/${m%%:*}/dkms.conf)" = "${m##*:}"
+done
+make install DESTDIR=%{buildroot} PREFIX=%{_prefix} BINDIR=%{_bindir} SBINDIR=%{_sbindir} \
+    DATADIR=%{_datadir}/%{name} UDEVDIR=%{_prefix}/lib/udev UNITDIR=%{_unitdir} \
+    MODLOADDIR=%{_modulesloaddir} SRCDIR=%{_usrsrc} SYSCONFDIR=%{_sysconfdir}
 # dsdt
-install -Dm644 dsdt/prebuilt/dsdt.global.aml  %{buildroot}%{_datadir}/%{name}/dsdt/dsdt.global.aml
-install -Dm644 dsdt/prebuilt/dsdt.chinese.aml %{buildroot}%{_datadir}/%{name}/dsdt/dsdt.chinese.aml
-install -Dm644 dsdt/prebuilt/fix.global.patch %{buildroot}%{_datadir}/%{name}/dsdt/fix.global.patch
-install -Dm755 dsdt/honor-fmbp-dsdt-select    %{buildroot}%{_sbindir}/honor-fmbp-dsdt-select
 install -Dm644 dsdt/initramfs/dracut-10-honor-fmbp-dsdt.conf %{buildroot}%{_prefix}/lib/dracut/dracut.conf.d/10-honor-fmbp-dsdt.conf
 install -d %{buildroot}%{_prefix}/lib/%{name}/acpi
 touch %{buildroot}%{_prefix}/lib/%{name}/acpi/dsdt.aml
-# udev
-install -Dm644 fixes/udev/61-honor-fmbp-keyboard.hwdb  %{buildroot}%{_udevhwdbdir}/61-honor-fmbp-keyboard.hwdb
-install -Dm644 fixes/udev/61-honor-fmbp-touchpad.hwdb  %{buildroot}%{_udevhwdbdir}/61-honor-fmbp-touchpad.hwdb
-install -Dm644 fixes/udev/99-honor-fmbp-touchscreen.rules        %{buildroot}%{_udevrulesdir}/99-honor-fmbp-touchscreen.rules
-install -Dm644 fixes/udev/99-honor-fmbp-touchscreen-toggle.rules %{buildroot}%{_udevrulesdir}/99-honor-fmbp-touchscreen-toggle.rules
 # battery
-install -Dm644 fixes/battery/honor-fmbp-battery.service %{buildroot}%{_unitdir}/honor-fmbp-battery.service
-install -Dm644 fixes/battery/honor-fmbp-battery.default %{buildroot}%{_sysconfdir}/default/honor-fmbp-battery
-install -Dm644 fixes/battery/99-honor-fmbp-battery.rules %{buildroot}%{_udevrulesdir}/99-honor-fmbp-battery.rules
 install -d %{buildroot}%{_presetdir}
 echo "enable honor-fmbp-battery.service" > %{buildroot}%{_presetdir}/50-honor-fmbp-battery.preset
 # tools
-install -Dm755 tools/honor-fmbp-diag               %{buildroot}%{_bindir}/honor-fmbp-diag
-install -Dm755 tools/honor-fmbp-battery-probe      %{buildroot}%{_sbindir}/honor-fmbp-battery-probe
-install -Dm755 tools/honor-fmbp-touchscreen-toggle %{buildroot}%{_bindir}/honor-fmbp-touchscreen-toggle
 install -Dm755 packaging/fedora/honor-fmbp/honor-fmbp-dkms %{buildroot}%{_libexecdir}/honor-fmbp/honor-fmbp-dkms
-# dkms sources
-for m in honor-fmbp-hwmon:%{hwmon_ver} honor-fmbp-kbdlight:%{kbdlight_ver} huawei-wmi-dkms:%{wmi_ver}; do
-    dir=${m%%:*}; ver=${m##*:}
-    name=$(sed -n 's/^PACKAGE_NAME="\(.*\)"/\1/p' fixes/$dir/dkms.conf)
-    test "$(sed -n 's/^PACKAGE_VERSION="\(.*\)"/\1/p' fixes/$dir/dkms.conf)" = "$ver"
-    install -d %{buildroot}%{_usrsrc}/$name-$ver
-    install -m644 fixes/$dir/*.c fixes/$dir/Makefile fixes/$dir/dkms.conf %{buildroot}%{_usrsrc}/$name-$ver/
-done
-install -Dm644 fixes/honor-fmbp-hwmon/honor-fmbp-hwmon.conf       %{buildroot}%{_modulesloaddir}/honor-fmbp-hwmon.conf
-install -Dm644 fixes/honor-fmbp-kbdlight/honor-fmbp-kbdlight.conf %{buildroot}%{_modulesloaddir}/honor-fmbp-kbdlight.conf
 
 # --------------------------------------------------------------------------
 %post dsdt
+# the removal opt-in is one-shot: a reinstalled or upgraded package is protected again
+rm -f %{_sysconfdir}/honor-fmbp/allow-dsdt-removal
 # also warns when GRUB loads another DSDT that would shadow ours
 %{_sbindir}/honor-fmbp-dsdt-select || :
+
+%preun dsdt
+# Erasing it drops the DSDT from the next initramfs. On BIOS 1.13/1.16 the stock table
+# aborts loading and the machine boots without NVMe, and `dnf remove honor-magicbook-pro-14`
+# takes this package along (clean_requirements_on_remove). Refuse on an FMB-P with a
+# selected table unless the admin opts in, like the Debian package; a failing %%preun
+# stops rpm from erasing it.
+if [ "$1" -eq 0 ] && [ "$(cat /sys/class/dmi/id/sys_vendor 2>/dev/null)" = HONOR ] &&
+   [ "$(cat /sys/class/dmi/id/product_name 2>/dev/null)" = FMB-P ] &&
+   [ -s %{_prefix}/lib/%{name}/acpi/dsdt.aml ] &&
+   [ ! -e %{_sysconfdir}/honor-fmbp/allow-dsdt-removal ]; then
+    cat >&2 <<'EOF'
+
+honor-fmbp-dsdt: REFUSING to remove the corrected DSDT on this HONOR FMB-P.
+  Without it the next initramfs has no DSDT override: on BIOS 1.13/1.16 the machine
+  boots WITHOUT NVMe, on 1.17 and later the touchscreen stops working.
+  Keep it when removing honor-magicbook-pro-14:  sudo dnf mark user honor-fmbp-dsdt
+  To remove it anyway:  sudo mkdir -p /etc/honor-fmbp && sudo touch /etc/honor-fmbp/allow-dsdt-removal
+
+EOF
+    exit 1
+fi
 
 %postun dsdt
 if [ "$1" -eq 0 ]; then
@@ -258,6 +265,18 @@ modprobe honor-fmbp-kbdlight >/dev/null 2>&1 || :
 %{_usrsrc}/huawei-wmi-fmbp-%{wmi_ver}/
 
 %changelog
+* Wed Dec 16 2026 René Fritz <13253123+colorcube@users.noreply.github.com> - 1.1.1-1
+- dsdt: refuse to erase honor-fmbp-dsdt on an FMB-P with a selected table unless
+  /etc/honor-fmbp/allow-dsdt-removal exists (one-shot), so removing the metapackage
+  can't leave the next boot without NVMe (mrueg, #63)
+- install via the shared Makefile, same file list as the Arch package (mrueg, #63)
+- DKMS helper: drop the previous DKMS version of a module after a version bump
+  (mrueg, #64)
+- battery: the udev rule starts the service only while it is enabled (mrueg, #64)
+- kbdlight: keep the Fn+Space level across suspend; poll_ms read-only (mrueg, #64)
+- diag: findings, performance and sleep sections, module sources (mrueg, #61)
+- battery-probe: restore the previous thresholds, safe log file (mrueg, #62)
+
 * Thu Dec 10 2026 René Fritz <13253123+colorcube@users.noreply.github.com> - 1.1.0-1
 - huawei-wmi: on kernel 7.3, Fuwei Xie's platform_profile series v5: the desktop
   power mode (KDE/GNOME, tuned-ppd) switches Smart Mode / High Performance, Fn+P

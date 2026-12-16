@@ -43,7 +43,7 @@ Reboot, then verify that the DSDT override and hardware fixes are active:
 
 ```bash
 journalctl -k -b | grep "Table Upgrade"
-honor-fmbp-diag
+sudo honor-fmbp-diag
 ```
 
 ## 3. Optional features

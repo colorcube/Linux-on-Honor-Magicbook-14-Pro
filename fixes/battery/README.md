@@ -19,9 +19,10 @@ but ignored, and the laptop charges to 100 %.
 | 95 | 100 | "100%" | 3 |
 | 0 | 100 | no limit | 0 |
 
-Verified on **BIOS 1.13** (colorcube, see [docs/testing.md](../../docs/testing.md)) and
-**BIOS 1.16** (tsukasagenesis, yhshzh). On 1.13, `60 80` and `50 80` leave the mode at 0,
-while `70 90` → 2 and `40 70` → 1.
+Verified on **BIOS 1.13** (colorcube, see [docs/testing.md](../../docs/testing.md)),
+**BIOS 1.16** (tsukasagenesis, yhshzh) and **BIOS 1.18** (mrueg). On 1.13 and 1.18,
+`60 80` and `50 80` leave the mode at 0 (stored, not enforced), while `70 90` → 2 and
+`40 70` → 1.
 
 ```sh
 echo "70 90" | sudo tee /sys/devices/platform/huawei-wmi/charge_control_thresholds
@@ -33,14 +34,16 @@ the same place, so choose one of the preset values there too.
 ### Check that the EC armed the limit
 
 This works without `ec_sys`, which Fedora doesn't ship. The query below is a read-only
-WMI call (`\GBCM`). In the second block, byte 1 is the charge mode: anything other
-than 0 means armed.
+WMI call (`\GBCM`). The reply is 4 reserved bytes, the status and then the charge
+mode: anything other than 0 means armed.
 
 ```sh
 sudo mount -t debugfs none /sys/kernel/debug 2>/dev/null
 echo 0x1603 | sudo tee /sys/kernel/debug/huawei-wmi/arg >/dev/null
 sudo cat /sys/kernel/debug/huawei-wmi/call
-# [{0x00,...},{0x00,0x02,0x00,0x46,0x5a,...}]  -> mode 2, start 0x46=70, stop 0x5a=90
+# [{0x00,...},{0x00,0x02,0x00,0x46,0x5a,...}]     -> mode 2, start 0x46=70, stop 0x5a=90
+# {0x00,0x00,0x00,0x00,0x00,0x02,0x00,0x46,0x5a,...}  same, as printed by huawei-wmi-fmbp-dkms
+#                                                  on kernel 7.3 (platform_profile series)
 ```
 
 ## Persist across reboots

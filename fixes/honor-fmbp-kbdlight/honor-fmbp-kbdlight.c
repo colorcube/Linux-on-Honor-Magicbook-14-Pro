@@ -33,8 +33,9 @@
 #define LATCH_DELAY_MS 1500
 
 static unsigned int poll_ms = 300;
-module_param(poll_ms, uint, 0644);
-MODULE_PARM_DESC(poll_ms, "KBBL poll interval in ms to report Fn+Space changes (0 = off)");
+/* read-only: polling is started (or not) at load time only */
+module_param(poll_ms, uint, 0444);
+MODULE_PARM_DESC(poll_ms, "KBBL poll interval in ms to report Fn+Space changes (0 = off; set at load time)");
 
 static bool steady;                       /* false = reactive (default) */
 static enum led_brightness cur_bright = 1;/* logical level (KBBL hides it once latched) */
@@ -95,13 +96,13 @@ static void poll_fn(struct work_struct *w)
 	u8 v;
 	int lvl;
 
-	if (!poll_ms)
-		return;
 	mutex_lock(&kbd_lock);
 	if (!ec_read(KBBL_OFFSET, &v)) {
 		lvl = kbbl_to_level(v);
 		if (lvl >= 0 && lvl != cur_bright) {
 			cur_bright = lvl;   /* changed by the EC (Fn+Space) */
+			/* the LED core restores led_cdev->brightness on resume */
+			led_update_brightness(&kbd_led);
 			led_classdev_notify_brightness_hw_changed(&kbd_led, lvl);
 		}
 	}

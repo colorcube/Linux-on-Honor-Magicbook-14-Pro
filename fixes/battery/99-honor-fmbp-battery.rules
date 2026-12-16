@@ -5,5 +5,6 @@
 # ConditionPathExists is evaluated once: if huawei-wmi (loaded by modalias) had not probed
 # yet, the unit was skipped for that boot. "bind" fires after the driver's probe, i.e. once
 # charge_control_thresholds exists ("add" comes before probe). If the unit already ran
-# this boot, this is a no-op.
-ACTION=="bind", SUBSYSTEM=="platform", KERNEL=="huawei-wmi", TAG+="systemd", ENV{SYSTEMD_WANTS}+="honor-fmbp-battery.service"
+# this boot, this is a no-op. Only while the unit is enabled: SYSTEMD_WANTS starts a
+# disabled unit too, which would undo `systemctl disable` at every boot.
+TEST=="/etc/systemd/system/multi-user.target.wants/honor-fmbp-battery.service", ACTION=="bind", SUBSYSTEM=="platform", KERNEL=="huawei-wmi", TAG+="systemd", ENV{SYSTEMD_WANTS}+="honor-fmbp-battery.service"

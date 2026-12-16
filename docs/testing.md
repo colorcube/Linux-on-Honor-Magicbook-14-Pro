@@ -1,7 +1,7 @@
 # Test log
 
 Results of testing the fixes in this repository on real hardware. Please add your own
-results through an issue or PR, and include the output of `tools/honor-fmbp-diag`.
+results through an issue or PR, and include the output of `sudo honor-fmbp-diag` (or `sudo tools/honor-fmbp-diag` from a checkout).
 
 ## Test machines
 
@@ -9,6 +9,7 @@ results through an issue or PR, and include the output of `tools/honor-fmbp-diag
 |---|---|---|---|---|---|---|
 | A | FMB-P M1030 / C100 | 1.13 (05/08/2025) | global | Core Ultra 9 285H | Fedora 44 KDE | colorcube |
 | B | FMB-P M1020 | 1.18 (11/02/2026) | global | Core Ultra 9 285H | CachyOS, Limine | tsukasagenesis |
+| C | FMB-P M1030 / C100, 32 GB, BLTP7853 touchpad | 1.18 (11/02/2026) | global | Core Ultra 9 285H | Ubuntu 26.10 | mrueg |
 
 ## Results
 
@@ -46,3 +47,10 @@ results through an issue or PR, and include the output of `tools/honor-fmbp-diag
 | 2026-12-01 | B | 7.3.6 / LTS | mkinitcpio hook with `limine-mkinitcpio` (#45) | ✅ | The LTS image now stays stock as a rescue entry. |
 | 2026-12-09 | A | 7.3.6 / 7.3.8-300.fc45 | huawei-wmi + Fuwei Xie's `platform_profile` v5 (#51, #57) | ✅ | `balanced performance`; the KDE applet / tuned-ppd switch the EC (PL1 65 ↔ 75 W), Fn+P is reported back and tuned-ppd follows, AC unplug → Smart Mode, Fn+P on battery refused, charge limit kept, 0 unknown keys, one notification per change. tuned-ppd must have been started after the module was loaded (true after a reboot). |
 | 2026-12-09 | A | 7.3.8-300.fc45 | honor-fmbp 1.1.0 RPMs (local) + `honor-fmbp-perf` 0.1.3 with yhshzh/honor-fmbp-perf#5, after a reboot | ✅ | 59.8 W balanced, 89.6 W performance, 91.2 W after Fn+P (PL2 115 W). kbdlight/hwmon DMI aliases match (#53), no GRUB-shadow warning (#54), diag DSDT section correct (#55). Found and fixed: the DKMS helper only rebuilt the running kernel, so a newer installed kernel kept the old build; now rebuilt per kernel (all 3 modules × 3 kernels in ~4 min). |
+| 2026-12-13 | C | 7.3.0-9-generic (live session, no fixes) | `honor-fmbp-diag` on the stock setup | ✅ (as expected) | The stock 1.18 DSDT matches the global table with 32 GB RAM (31 GiB usable). Touchpad `BLTP7853:00 347D:7853` (bound to `i2c_hid_acpi`) without a vendor collection, so no ghost device. Touchscreen absent (no power resource without the override). FPC `10a5:9924`. 4 atkbd "Unknown key" messages (no keyboard hwdb). No `platform_profile` (stock huawei-wmi). RAPL MSR PL1/PL2 90/115 W, MMIO 65/50 W. s2idle with S0ix residency. |
+| 2026-12-14 | C | 7.3.0-9-generic (live session) | Debian packages 1.1.0 from all open PRs merged (#52, #61–#65): `-udev`, `-battery`, `-tools`, the three DKMS packages; no DSDT package | ✅ | DKMS modules build and load (`updates/dkms`). Fn keys: 0 "Unknown key" messages (huawei-wmi 7.3 keymap + keyboard hwdb). `huawei::kbd_backlight` works; KDE's OSD and slider follow Fn+Space once upower/powerdevil are restarted (loaded after boot). `honor_fmbp` fans 0/0 RPM at idle. Charge limit 70 90 set, service active. `honor-fmbp-diag` (#61) findings match. |
+| 2026-12-14 | C | 7.3.0-9-generic (live session) | huawei-wmi `platform_profile` v5 with power-profiles-daemon 0.30 | ✅ | `balanced performance`; `powerprofilesctl` and Fn+P switch the EC. Below 20 % battery the EC refuses High Performance even on AC: `platform_profile` stays `balanced` while ppd shows performance. |
+| 2026-12-14 | C | 7.3.0-9-generic (live session) | FPC `10a5:9924` with `honor-fmbp-libfprint-sdcp` + fpcmoc/MR !666 (drphilth/honor-fmbp-libfprint-sdcp#3) | ✅ | Ubuntu's libfprint 1.95.2: "No devices available". With the package: enroll works, the enrolled finger matches, a different finger is rejected. |
+| 2026-12-14 | C | 7.3.0-9-generic (live session) | audio (SOF, stock) | ✅ | Speakers and internal microphone work. |
+| 2026-12-14 | C | 7.3.0-9-generic (live session) | battery thresholds (`honor-fmbp-battery-probe`, `\GBCM` readback via the huawei-wmi 7.3 DKMS driver) | ✅ | Same as on BIOS 1.13: `70 90` → mode 2, `40 70` → mode 1; `60 80` and `50 80` → mode 0 (stored, not enforced); `0 100` → mode 0 (no limit). The `call` reply has the flat format of the platform_profile series (`{4 bytes, status, mode, 0, start, stop, …}`). At 37 % charging, so no stop was observed. |
+| 2026-12-16 | A | 7.3.8-300.fc45 | honor-fmbp 1.1.1 RPMs (local, #60–#66) over 1.1.0, then a reboot | ✅ | Upgrade in 62 s: kbdlight rebuilt for all 3 kernels with headers and reloaded, hwmon/huawei-wmi left alone, one DKMS version per module, file lists identical to 1.1.0 (shared Makefile). Fn+Space level kept across s2idle (#64), `poll_ms` read-only. `rpm -e honor-fmbp-dsdt` refused by `%preun`, DSDT still in every initramfs (#63). install.sh refuses next to the packages (#62). Battery service disabled → not started by udev after the reboot, re-enabled → 70 90 (#64). `honor-fmbp-diag` as root: no findings (#61). 0 failed units, 0 unknown keys, touchscreen and fans OK. |

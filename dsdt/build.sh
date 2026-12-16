@@ -13,7 +13,8 @@
 #   sudo dsdt/build.sh                      # use THIS machine's firmware DSDT (must be stock)
 #   dsdt/build.sh --table path/to/DSDT      # a raw stock table (acpidump -b / sysfs copy)
 #   dsdt/build.sh --dsl path/to/stock.dsl   # a stock disassembly (e.g. denis-bb original/)
-#   options: --out DIR (default dsdt/out)  --no-touchscreen  --no-chinese
+#   options: --out DIR (default dsdt/out in a checkout, ./dsdt-out for an installed copy)
+#            --no-touchscreen  --no-chinese
 #
 # Output (in --out):
 #   dsdt.<sku>.aml        corrected table for the detected SKU (global|chinese)
@@ -26,7 +27,8 @@
 set -euo pipefail
 
 HERE=$(cd "$(dirname "$0")" && pwd)
-OUT="$HERE/out"
+# an installed copy (e.g. /usr/share/honor-fmbp/dsdt, no prebuilt/) must not write into its package dir
+if [ -d "$HERE/prebuilt" ]; then CHECKOUT=1 OUT="$HERE/out"; else CHECKOUT=0 OUT="$PWD/dsdt-out"; fi
 IASL=${IASL:-iasl}
 IN_TABLE="" IN_DSL="" TOUCHSCREEN=1 CHINESE=1
 
@@ -139,4 +141,8 @@ fi
 
 log "done:"
 ls -l "$OUT"/*.aml | awk '{print "   " $NF " (" $5 " bytes)"}'
-log "review $OUT/fix.patch, then install with tools/install.sh --only dsdt (or see dsdt/README.md)"
+if [ "$CHECKOUT" = 1 ]; then
+    log "review $OUT/fix.patch; to install a table by hand see dsdt/README.md (./install.sh --only dsdt --dsdt-source own builds and installs one itself)"
+else
+    log "review $OUT/fix.patch; to install it on Arch: sudo install -Dm644 $OUT/dsdt.<variant>.aml /etc/initcpio/acpi_override/honor-fmbp.aml && sudo honor-fmbp-dsdt-select --mkinitcpio --remove && sudo mkinitcpio -P (docs/install/arch.md)"
+fi
