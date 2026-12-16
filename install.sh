@@ -25,8 +25,8 @@
 #   --yes          don't ask        --skip-deps   don't install packages
 #   --force        skip the DMI and installed-package checks (for testing only)
 #
-# Tested: Fedora 44 (dracut). Arch (mkinitcpio) and Debian/Ubuntu (initramfs-tools)
-# paths are best-effort; please report results.
+# Tested: Fedora 44 (dracut). Arch (mkinitcpio) and Debian/Ubuntu (initramfs-tools or
+# dracut) paths are best-effort; please report results.
 
 set -euo pipefail
 
@@ -64,7 +64,16 @@ detect_platform() {
     elif command -v pacman >/dev/null;  then PKG=pacman
     elif command -v apt-get >/dev/null; then PKG=apt
     else PKG=none; fi
-    if   command -v dracut >/dev/null && [[ ! -d /etc/initramfs-tools ]]; then INITRAMFS=dracut
+    # the generator that builds the images this machine boots, not just one that is present
+    if [[ $PKG = apt ]]; then
+        # dracut replaces initramfs-tools, but /etc/initramfs-tools (initramfs-tools-core,
+        # conffiles) stays behind: the installed dracut package decides
+        if dpkg-query -W -f '${Status}' dracut 2>/dev/null | grep -q 'ok installed'; then INITRAMFS=dracut
+        elif command -v update-initramfs >/dev/null; then INITRAMFS=initramfs-tools
+        else INITRAMFS=none; fi
+    # Arch with both installed: the mkinitcpio presets build the images the bootloader uses
+    elif command -v mkinitcpio >/dev/null && compgen -G '/etc/mkinitcpio.d/*.preset' >/dev/null; then INITRAMFS=mkinitcpio
+    elif command -v dracut >/dev/null;           then INITRAMFS=dracut
     elif command -v mkinitcpio >/dev/null;       then INITRAMFS=mkinitcpio
     elif command -v update-initramfs >/dev/null; then INITRAMFS=initramfs-tools
     else INITRAMFS=none; fi
@@ -97,11 +106,12 @@ secure_boot_on() {
 dsdt_overridden() {
     local klog; klog=$(journalctl -k -b -q 2>/dev/null || dmesg 2>/dev/null || true)
     grep -q 'Table Upgrade: override \[DSDT' <<<"$klog" && return 0
-    od -An -c /sys/firmware/acpi/tables/DSDT 2>/dev/null | tr -d ' \n' | grep -q 'TD_P' && return 0   # our table
-    ! od -An -c /sys/firmware/acpi/tables/DSDT 2>/dev/null | tr -d ' \n' | grep -q 'NFC0'               # denis-bb table
+    local t; t=$(od -An -c /sys/firmware/acpi/tables/DSDT 2>/dev/null | tr -d ' \n')   # no grep -q in a pipe (pipefail)
+    [[ $t == *TD_P* ]] && return 0      # our table
+    [[ $t != *NFC0* ]]                  # denis-bb table
 }
-dsdt_sku()  {
-    local hex; hex=$(od -An -v -tx1 /sys/firmware/acpi/tables/DSDT 2>/dev/null | tr -s ' \n' ' ')
+dsdt_sku()  { # variant whose GNVS address a table carries
+    local hex; hex=$(od -An -v -tx1 "${1:-/sys/firmware/acpi/tables/DSDT}" 2>/dev/null | tr -s ' \n' ' ')
     if   grep -q '0c 18 90 e0 67' <<<"$hex"; then echo global
     elif grep -q '0c 18 90 e1 67' <<<"$hex"; then echo chinese
     else echo unknown; fi
@@ -152,21 +162,14 @@ regen_initramfs() {
 
 # ------------------------------------------------------------------ dsdt
 
-retire_old_dsdt_setups() {
-    # GRUB-loaded tables (acpi /dsdt.aml) override ours and load the old table for every entry
-    local f
-    for f in /etc/grub.d/40_custom /boot/grub2/custom.cfg /boot/grub/custom.cfg; do
-        [[ -f $f ]] && grep -q -E '^[[:space:]]*acpi[[:space:]]+.*\.aml' "$f" || continue
-        warn "found a GRUB 'acpi' DSDT line in $f — disabling it (backup in $BACKUP)"
-        install -d "$BACKUP$(dirname "$f")"; cp -a "$f" "$BACKUP$f.$(date +%Y%m%d%H%M%S)"
-        sed -i -E 's/^([[:space:]]*acpi[[:space:]]+.*\.aml)/# disabled by honor-fmbp install.sh: \1/' "$f"
-        GRUB_CHANGED=1
-    done
-    # earlier installer versions (PR #21)
+# Earlier setups are retired in two steps, so that a failure in between never leaves the
+# machine without an override: the initramfs side once ours is wired in (before the
+# rebuild), the GRUB side only after the rebuild succeeded.
+retire_old_initramfs_setups() {
+    # earlier installer versions: PR #21 (dracut) and the mkinitcpio post hook before b589062
     backup /etc/dracut.conf.d/99-fmbp-acpi-override.conf
     [[ -d /etc/acpi-override ]] && { install -d "$BACKUP/etc"; mv /etc/acpi-override "$BACKUP/etc/acpi-override.$(date +%Y%m%d%H%M%S)"; }
-    backup /boot/fmbp-acpi-override.cpio
-    sed -i '/^GRUB_EARLY_INITRD_LINUX_CUSTOM="fmbp-acpi-override.cpio"/d' /etc/default/grub 2>/dev/null || true
+    rm -f /etc/initcpio/post/10-acpi-override "$LIB/acpi-override.cpio"
     # acpi_call touchscreen workarounds are obsolete with the DSDT power resource
     local u
     for u in honor-touchscreen-fix.service honor-touchscreen.service; do
@@ -175,6 +178,32 @@ retire_old_dsdt_setups() {
             systemctl disable --now "$u" || true
         fi
     done
+}
+
+retire_old_grub_setups() {
+    # GRUB-loaded tables (acpi /dsdt.aml) override ours and load the old table for every entry
+    local f
+    # (same files honor-fmbp-dsdt-select warns about; GRUB_EARLY_INITRD_LINUX_CUSTOM is only warned about)
+    for f in /etc/grub.d/*_custom /boot/grub2/custom.cfg /boot/grub/custom.cfg; do
+        [[ -f $f ]] && grep -q -E '^[[:space:]]*acpi[[:space:]]+.*\.aml' "$f" || continue
+        warn "found a GRUB 'acpi' DSDT line in $f — disabling it (backup in $BACKUP)"
+        install -d "$BACKUP$(dirname "$f")"; cp -a "$f" "$BACKUP$f.$(date +%Y%m%d%H%M%S)"
+        sed -i -E 's/^([[:space:]]*acpi[[:space:]]+.*\.aml)/# disabled by honor-fmbp install.sh: \1/' "$f"
+        GRUB_CHANGED=1
+    done
+    # PR #21's early cpio: grub.cfg lists it on every initrd line, so it must be regenerated
+    # once the cpio is gone (also when an earlier run moved it but didn't get that far)
+    if [[ -e /boot/fmbp-acpi-override.cpio ]] ||
+       grep -qs '^GRUB_EARLY_INITRD_LINUX_CUSTOM="fmbp-acpi-override.cpio"' /etc/default/grub ||
+       grep -qs 'fmbp-acpi-override\.cpio' /boot/grub2/grub.cfg /boot/grub/grub.cfg; then
+        GRUB_CHANGED=1
+    fi
+    sed -i '/^GRUB_EARLY_INITRD_LINUX_CUSTOM="fmbp-acpi-override.cpio"/d' /etc/default/grub 2>/dev/null || true
+    [[ ${GRUB_CHANGED:-0} = 1 ]] || return 0
+    log "the GRUB-loaded DSDT warned about above is disabled now (after the reboot)"
+    update_grub
+    # moved last: until grub.cfg is regenerated, it still points at the cpio
+    backup /boot/fmbp-acpi-override.cpio
 }
 
 update_grub() {
@@ -186,61 +215,95 @@ update_grub() {
 }
 
 dsdt_install() {
+    [[ $INITRAMFS != none ]] || die "no supported initramfs generator (dracut, mkinitcpio, initramfs-tools): the DSDT can't be loaded at boot"
     secure_boot_on && die "Secure Boot is on: kernel lockdown may ignore ACPI table overrides. Disable it first (see dsdt/README.md)."
-    local sku src=$DSDT_SOURCE out
-    sku=$(dsdt_sku)
-    [[ $sku != unknown ]] || die "unknown BIOS SKU — please report with tools/honor-fmbp-diag"
+    local src=$DSDT_SOURCE share sku own=$STATE/dsdt-own
     if [[ $src = auto ]]; then
-        dsdt_overridden && src=prebuilt || src=own
+        if ! dsdt_overridden; then src=own
+        # with an override active the stock table isn't readable: keep a table built from this
+        # machine's firmware rather than replacing it with the prebuilt one (from BIOS 1.13)
+        elif [[ $(cut -d' ' -f2 "$STATE/dsdt.info" 2>/dev/null) = own ]] && compgen -G "$own/dsdt.*.aml" >/dev/null; then
+            src=kept
+        else src=prebuilt; fi
     fi
     install -d "$LIB/acpi" "$STATE"
     case $src in
+    kept)
+        log "Keeping the DSDT built from this machine's firmware (after a BIOS update: boot once without the override, then --dsdt-source own)"
+        share=$own ;;
     own)
         dsdt_overridden && die "the DSDT in /sys is already an override; use --dsdt-source prebuilt (or boot once without it)"
-        log "Building the DSDT from this machine's firmware ($sku)"
-        out=$(mktemp -d)
-        "$REPO/dsdt/build.sh" --out "$out" --no-chinese
-        install -m644 "$out/fix.patch" "$STATE/dsdt-fix.patch"
-        install -m644 "$out/dsdt.$sku.aml" "$LIB/acpi/dsdt.aml"
-        rm -rf "$out" ;;
+        log "Building the DSDT from this machine's firmware"
+        DSDT_TMP=$(mktemp -d)
+        trap 'rm -rf "$DSDT_TMP"' EXIT   # also when build.sh or a later step fails
+        # both variants where possible, so a forced variant (dsdt-force) is there too
+        "$REPO/dsdt/build.sh" --out "$DSDT_TMP"
+        install -m644 "$DSDT_TMP/fix.patch" "$STATE/dsdt-fix.patch"
+        rm -rf "$own"; install -d "$own"; cp "$DSDT_TMP"/dsdt.*.aml "$own/"   # kept for later runs
+        share=$own ;;
     prebuilt)
-        log "Using the prebuilt $sku DSDT (an override is active, so the stock table isn't readable)"
-        install -m644 "$REPO/dsdt/prebuilt/dsdt.$sku.aml" "$LIB/acpi/dsdt.aml" ;;
+        if [[ $DSDT_SOURCE = auto ]]; then log "Using a prebuilt DSDT (an override is active, so the stock table isn't readable)"
+        else log "Using a prebuilt DSDT"; fi
+        share=$REPO/dsdt/prebuilt ;;
     *) die "unknown --dsdt-source '$src'" ;;
     esac
-    echo "$sku $src $(date +%F)" > "$STATE/dsdt.info"
+    # the variant detection, forced variant (/etc/honor-fmbp/dsdt-force) and GRUB/revision
+    # warnings are the package's; it writes $LIB/acpi/dsdt.aml
+    HONOR_FMBP_DSDT_SHARE=$share "$REPO/dsdt/honor-fmbp-dsdt-select" --no-initramfs ||
+        die "honor-fmbp-dsdt-select failed (see the messages above)"
+    [[ -f $LIB/acpi/dsdt.aml ]] || die "no DSDT selected (see the messages above); on other hardware: echo global > /etc/honor-fmbp/dsdt-force"
+    sku=$(dsdt_sku "$LIB/acpi/dsdt.aml")
+    # dsdt-select keeps an existing selection when it can't detect the variant
+    [[ -f $share/dsdt.$sku.aml && $(sha256sum <"$share/dsdt.$sku.aml") = $(sha256sum <"$LIB/acpi/dsdt.aml") ]] ||
+        die "the existing DSDT selection was kept instead of the $src table (see the messages above)"
+    [[ $src = prebuilt ]] && rm -rf "$own" "$STATE/dsdt-fix.patch"
+    echo "$sku ${src/kept/own} $(date +%F)" > "$STATE/dsdt.info"
 
-    retire_old_dsdt_setups
     case $INITRAMFS in
     dracut)
         install -Dm644 "$REPO/dsdt/initramfs/dracut-10-honor-fmbp-dsdt.conf" /etc/dracut.conf.d/10-honor-fmbp-dsdt.conf ;;
     mkinitcpio)
+        # the drop-in adds the acpi_override hook while a table is in an override directory
         install -Dm644 "$LIB/acpi/dsdt.aml" /etc/initcpio/acpi_override/honor-fmbp.aml
-        warn "Add acpi_override to HOOKS in /etc/mkinitcpio.conf, then rebuild the images you boot." ;;
+        # not the Arch package's 50-honor-fmbp.conf; the drop-in doesn't add the hook twice.
+        # zz-: drop-ins are sourced in order, and a later one that sets HOOKS=(...) drops the hook
+        install -Dm644 "$REPO/dsdt/initramfs/mkinitcpio-honor-fmbp.conf" /etc/mkinitcpio.conf.d/zz-honor-fmbp-local.conf ;;
     initramfs-tools)
         install -Dm755 "$REPO/dsdt/initramfs/initramfs-tools-honor-fmbp-dsdt" /etc/initramfs-tools/hooks/honor-fmbp-dsdt ;;
     esac
-    if [[ "$INITRAMFS" == mkinitcpio ]]; then
-        log "DSDT staged ($sku, $src); follow the mkinitcpio instructions above before rebooting."
-    else
-        log "Regenerating initramfs"
-        regen_initramfs
-        log "DSDT installed ($sku, $src) — active after reboot. Check: journalctl -k -b | grep 'Table Upgrade'"
+    if [[ $INITRAMFS = mkinitcpio ]] && grep -Eqs '^[[:space:]]*[A-Za-z_]*config=' /etc/mkinitcpio.d/*.preset; then
+        warn "a preset in /etc/mkinitcpio.d sets a config (-c): mkinitcpio then skips mkinitcpio.conf.d, so add acpi_override to HOOKS in that config"
     fi
-    update_grub
-    log "Rescue: boot an entry whose initramfs predates this (e.g. Fedora's '0-rescue' entry) or run --uninstall."
+    retire_old_initramfs_setups
+    log "Regenerating initramfs"
+    regen_initramfs
+    # only now that the images have our table: retiring a GRUB-loaded table earlier would
+    # leave the machine without any override if the rebuild failed
+    retire_old_grub_setups
+    log "DSDT installed ($sku, $src) — active after reboot. Check: journalctl -k -b | grep 'Table Upgrade'"
+    if [[ $INITRAMFS = mkinitcpio ]]; then
+        log "Rescue: the fallback image has the override too; to keep one without it, see docs/install/arch.md (DSDT override: -S acpi_override)."
+    else
+        log "Rescue: boot an entry whose initramfs predates this (e.g. Fedora's '0-rescue' entry) or run --uninstall."
+    fi
 }
 
 dsdt_uninstall() {
-    # Clean up the mkinitcpio post hook and CPIO installed before b589062
-    # (dsdt: switch mkinitcpio to native acpi_override hook).
-    rm -f /etc/initcpio/post/10-acpi-override "$LIB/acpi-override.cpio"
+    # same opt-in as the packages: on BIOS 1.13/1.16 the stock table boots without NVMe
+    if [[ $(cat /sys/class/dmi/id/sys_vendor 2>/dev/null) = HONOR && $(cat /sys/class/dmi/id/product_name 2>/dev/null) = FMB-P &&
+          -f $LIB/acpi/dsdt.aml && ! -e /etc/honor-fmbp/allow-dsdt-removal ]]; then
+        die "refusing to remove the DSDT override on an FMB-P: on BIOS 1.13/1.16 the machine then boots without NVMe. To remove it anyway: sudo mkdir -p /etc/honor-fmbp && sudo touch /etc/honor-fmbp/allow-dsdt-removal"
+    fi
+    rm -f /etc/initcpio/post/10-acpi-override "$LIB/acpi-override.cpio"   # before b589062
     rm -f /etc/dracut.conf.d/10-honor-fmbp-dsdt.conf \
-          /etc/initcpio/acpi_override/honor-fmbp.aml \
-          /etc/initramfs-tools/hooks/honor-fmbp-dsdt "$STATE/dsdt.info"
+          /etc/initcpio/acpi_override/honor-fmbp.aml /etc/mkinitcpio.conf.d/zz-honor-fmbp-local.conf \
+          /etc/initramfs-tools/hooks/honor-fmbp-dsdt "$STATE/dsdt.info" "$STATE/dsdt-fix.patch"
+    rm -rf "$STATE/dsdt-own"
     rm -rf "$LIB/acpi"
-    if [[ "$INITRAMFS" == mkinitcpio ]]; then
-        warn "Remove acpi_override from the presets that no longer need it, then rebuild their images before rebooting."
+    # older install.sh versions had users add acpi_override to HOOKS; without a table the
+    # hook fails the build
+    if [[ $INITRAMFS = mkinitcpio ]] && grep -Eq '^[[:space:]]*HOOKS=.*\bacpi_override\b' /etc/mkinitcpio.conf 2>/dev/null; then
+        warn "remove acpi_override from HOOKS in /etc/mkinitcpio.conf, then rebuild your images (mkinitcpio -P)"
     else
         regen_initramfs
     fi
