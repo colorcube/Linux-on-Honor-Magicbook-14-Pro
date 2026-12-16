@@ -19,9 +19,10 @@ but ignored, and the laptop charges to 100 %.
 | 95 | 100 | "100%" | 3 |
 | 0 | 100 | no limit | 0 |
 
-Verified on **BIOS 1.13** (colorcube, see [docs/testing.md](../../docs/testing.md)) and
-**BIOS 1.16** (tsukasagenesis, yhshzh). On 1.13, `60 80` and `50 80` leave the mode at 0,
-while `70 90` → 2 and `40 70` → 1.
+Verified on **BIOS 1.13** (colorcube, see [docs/testing.md](../../docs/testing.md)),
+**BIOS 1.16** (tsukasagenesis, yhshzh) and **BIOS 1.18** (mrueg). On 1.13 and 1.18,
+`60 80` and `50 80` leave the mode at 0 (stored, not enforced), while `70 90` → 2 and
+`40 70` → 1.
 
 ```sh
 echo "70 90" | sudo tee /sys/devices/platform/huawei-wmi/charge_control_thresholds

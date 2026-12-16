@@ -4,6 +4,15 @@
 
 # DSDT root-cause investigation (clean fix)
 
+> Imported from
+> [drphilth/honor-magicbook-pro-14-ubuntu](https://github.com/drphilth/honor-magicbook-pro-14-ubuntu);
+> paths and README sections refer to that repository; only this note was added. In this
+> repository, `dsdt/build.sh` writes `dsdt.global.aml`, `dsdt.chinese.aml` and `fix.patch`
+> to `dsdt/out/` (not `dsdt.aml`, `clean-fix.patch` and `acpi_override.img` to
+> `dsdt/patched/`), the packages build the initramfs, Secure Boot is covered in
+> [dsdt/README.md](../dsdt/README.md), and the ISO script is
+> [drphilth's `iso/`](https://github.com/drphilth/honor-magicbook-pro-14-ubuntu/tree/main/iso).
+
 > **PREREQUISITE: Secure Boot OFF (recommended for DSDT work).** The initrd ACPI-table
 > override (`CONFIG_ACPI_TABLE_UPGRADE`) is gated by kernel lockdown
 > (`LOCKDOWN_ACPI_TABLES`), which Secure Boot forces on. Disable Secure Boot in the laptop

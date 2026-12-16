@@ -24,9 +24,10 @@ sudo dnf install acpica-tools        # iasl
 sudo dsdt/build.sh                   # reads /sys/firmware/acpi/tables/DSDT
 ```
 
-The script refuses to build if the table in `/sys` is already overridden (OEM rev ≠ 2).
-In that case, either boot once without the override or pass a stock table or
-disassembly:
+The script refuses to build from a table that is already patched: one with our
+touchscreen power resource, or without `Device (NFC0)` (denis-bb's table). That is the
+case when `/sys` shows an active override. Then either boot once without the override
+or pass a stock table or disassembly:
 
 ```bash
 dsdt/build.sh --table /path/to/DSDT.dat      # raw table from `acpidump -b`
@@ -40,8 +41,9 @@ hardware-tested table (verified 2026-11-23, see [docs/testing.md](../docs/testin
 injects the touchscreen power resource. It always sets the OEM revision to the
 firmware's revision + 1.
 
-**Evernight Vista:** from 44.x on, its kernel has the patched DSDT built in, but only for
-the Chinese variant. Global units still need the override from here.
+**Evernight Vista:** from 44.x on, the regular edition's kernel has the patched DSDT built
+in, but only for the Chinese variant. Its **Honor Edition** ISO includes the FMB-P drivers
+and the DSDT fix (#49), so use that instead of the override from here.
 
 The script detects the BIOS SKU (global/Chinese) from the GNVS address. It aborts if a
 future BIOS changes the patched code. When the input is global, it also derives the
