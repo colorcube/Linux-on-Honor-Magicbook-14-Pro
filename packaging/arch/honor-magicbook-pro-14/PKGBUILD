@@ -49,8 +49,4 @@ package() {
     install -Dm644 dsdt/patches/inject-touchscreen-power.py "$pkgdir/usr/share/honor-fmbp/dsdt/patches/inject-touchscreen-power.py"
     install -Dm644 docs/install/arch.md "$pkgdir/usr/share/doc/$pkgname/arch.md"
     install -Dm644 LICENSES/LicenseRef-OEM-firmware-derived.txt "$pkgdir/usr/share/licenses/$pkgname/LicenseRef-OEM-firmware-derived.txt"
-
-    # battery: catch late driver binding only after the administrator enables the unit
-    sed 's|^ACTION==|TEST=="/etc/systemd/system/multi-user.target.wants/honor-fmbp-battery.service", ACTION==|' \
-        fixes/battery/99-honor-fmbp-battery.rules > "$pkgdir/usr/lib/udev/rules.d/99-honor-fmbp-battery.rules"
 }

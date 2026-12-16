@@ -26,10 +26,41 @@ log() { echo "honor-fmbp: $*" >&2; }
 # scriptlet output only appears after the scriptlet ends; announce long steps on the tty
 tty_note() { { printf '\nhonor-fmbp: %s\n' "$*" > /dev/tty; } 2>/dev/null || true; }
 
+# an old version's installed module files for kernel $2 ("*": all); otherwise DKMS keeps them
+# as "original modules" when the new version is installed, and puts them back on erase
+drop_ko() {
+    for f in "$1"/$2/*/module/*.ko*; do
+        [ -e "$f" ] || continue
+        k=${f#"$1"/}; k=${k%%/*}
+        find "/lib/modules/$k/extra" "/lib/modules/$k/updates" -name "${f##*/}" -delete 2>/dev/null
+    done
+}
+drop_old() { # [broken]: only versions whose sources are gone (DKMS refuses to install then)
+    for d in /var/lib/dkms/"$name"/*/; do
+        d=${d%/} old=$(basename "$d")
+        case $old in "$ver"|kernel-*|original_module) continue ;; esac
+        if [ "$1" = broken ]; then
+            [ -e "$d/source/dkms.conf" ] && continue
+            drop_ko "$d" "*"
+        fi
+        log "dropping $name/$old (replaced by $ver)"
+        rm -rf "$d"
+    done
+    find "/var/lib/dkms/$name" -maxdepth 1 -xtype l -delete 2>/dev/null
+}
+
 case $action in
 install)
     [ -d "$src" ] || { log "$src missing"; exit 0; }
     mkdir -p "$STATE"
+    # %preun only removes on erase, so after a version bump the previous version would stay
+    # registered with its sources gone (rpm deletes them), and DKMS would fail to build it
+    # for every later kernel: on exit, drop other registered versions of this module, also
+    # ones an earlier upgrade left broken. Not with `dkms remove`: it rebuilds all initramfs
+    # images per version, refuses broken entries, and deletes the old module also from
+    # kernels the new version doesn't build for.
+    drop_old broken
+    trap drop_old EXIT
     # older schemes (one checksum for the running kernel only) are not trustworthy
     rm -f "$STATE/$name.sha256" "$STATE/$name.src2.sha256"
     sum=$(find "$src" -type f | LC_ALL=C sort | xargs cat | sha256sum | cut -d' ' -f1)
@@ -66,6 +97,10 @@ install)
         fi
     done
     [ -n "$built" ] || exit 0
+    for d in /var/lib/dkms/"$name"/*/; do
+        case ${d%/} in */"$ver"|*/kernel-*|*/original_module) continue ;; esac
+        for k in $built; do drop_ko "${d%/}" "$k"; done
+    done
     # shellcheck disable=SC2086  # one -k per kernel
     if dkms install -m "$name" -v "$ver" $kargs -q --force; then
         for k in $built; do echo "$sum" > "$STATE/$name.$k.$SUMEXT"; done
