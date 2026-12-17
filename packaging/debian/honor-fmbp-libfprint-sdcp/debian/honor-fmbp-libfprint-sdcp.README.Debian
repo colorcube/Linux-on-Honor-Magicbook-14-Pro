@@ -1,17 +1,25 @@
 honor-fmbp-libfprint-sdcp — usage notes
 =======================================
 
+Which sensor do you have?
+-------------------------
+FMB-P units have either the EgisTec ET171 (USB 1c7a:05aa) or an FPC sensor;
+check `lsusb`. This package supports the ET171 and the FPC 10a5:9924, but not
+the FPC 10a5:a920.
+
 Getting started
 ---------------
 1. Enroll a finger: GNOME Settings → Users → Fingerprint Login (or
-   `fprintd-enroll`). Enrollment takes 15 touches on this sensor. The power
-   button IS the fingerprint sensor.
+   `fprintd-enroll`). The ET171 takes 15 touches; the FPC asks for its own
+   number. The power button IS the fingerprint sensor.
 2. Enable fingerprint auth: `sudo pam-auth-update --enable fprintd`.
 3. A press of the power button at power-on is cached and presented to the
    login screen — you usually won't need a second touch at GDM.
 
 *** IMPORTANT: dual-booting Windows DESTROYS your Linux enrollments ***
 -----------------------------------------------------------------------
+Verified on the ET171; not known for the FPC sensor.
+
 This is a match-on-chip sensor (Microsoft SDCP): fingerprints are stored on
 the sensor itself. The Windows biometric stack, at every boot (merely
 reaching the Windows login screen — no login, no finger scan needed),
@@ -40,6 +48,14 @@ Windows boot.
 If fingerprint login suddenly stops matching after you've been in Windows,
 this is why: check `fprintd-list $USER`, then re-enroll (or apply the fix).
 
+The sensor is not authenticated
+-------------------------------
+SDCP is meant to prove that the reader is genuine. The libfprint branch this
+package builds doesn't finish that check: it never verifies the signatures the
+device sends. Matching works normally, but someone with physical access who
+replaces or emulates the reader isn't stopped by SDCP. The FPC sensor doesn't
+use SDCP at all.
+
 Optional: more retry tolerance at the lock screen
 -------------------------------------------------
 The GDM login greeter already allows 3 scan attempts. The lock screen and
@@ -51,30 +67,9 @@ append options to the pam_fprintd.so line, e.g.:
 (pam-auth-update preserves local option edits on that line. Keep the line
 free of inline comments.)
 
-Upgrading from 1.94.9+sdcp+honor4 or earlier
---------------------------------------------
-Fingerprints enrolled with older versions of this package (which were built
-from the TenSeventy7 fork) do NOT carry over: the upstream SDCP branch this
-package now builds from stores prints in a new host-side format. On first
-use after the upgrade, fprintd notices the old prints are stale and removes
-them automatically — your fingerprint login silently stops working until you
-re-enroll (one time only). Re-enroll via GNOME Settings -> Users ->
-Fingerprint Login, or `fprintd-enroll`.
-
 About this package
 ------------------
-Stopgap build of upstream libfprint's SDCP branch (MR 547, feature/sdcp-v2,
-pinned commit) plus our patch series adding ET171 (1c7a:05aa) device support
-and related fixes — the same series proposed upstream — and two upstream fpcmoc
-patches for the FPC 10a5:9924 / 10a5:9b24 sensor (9924: libfprint MR 666). The library lives in
-/usr/lib/x86_64-linux-gnu/honor-fmbp/ and wins over the stock libfprint via
-ld.so.conf.d ordering; remove this package to fall back to stock. It will be
-retired once the SDCP branch plus this device id land in a released
+The package description (`apt show honor-fmbp-libfprint-sdcp`) says what it
+contains and how it takes precedence over the stock libfprint; the origin of
+each patch is in the copyright file. Remove the package to go back to the stock
 libfprint.
-
-Sensor variants: HONOR MagicBook Pro 14 units ship either the EgisTec ET171
-(USB 1c7a:05aa) or an FPC sensor (10a5:9924) — check `lsusb`. This library
-builds both drivers (egismoc, fpcmoc), so either works. The enrollment touch
-count above is the ET171's; the FPC asks for its own number. The Windows
-template-wipe behaviour was verified on the ET171 only. The FPC 10a5:a920
-variant is not covered.

@@ -33,8 +33,7 @@ esac
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
-case $pkg in
-honor-fmbp)
+if [ $pkg = honor-fmbp ]; then
     ver=$(dpkg-parsechangelog -l "$here/debian/changelog" -S Version)
     src=$work/honor-fmbp-$ver
     # stash create fails on files whose timestamp changed but not their content
@@ -43,38 +42,35 @@ honor-fmbp)
         { echo "build.sh: git stash create failed (unresolved conflicts?)" >&2; exit 1; }
     git -C "$top" archive --prefix="honor-fmbp-$ver/" "${tree:-HEAD}" | tar -x -C "$work"
     cp -a "$src/packaging/debian/debian" "$src/debian"
-    ;;
-honor-fmbp-perf)
-    ver=$(dpkg-parsechangelog -l "$here/honor-fmbp-perf/debian/changelog" -S Version)
-    uver=${ver%-*}
-    src=$work/honor-fmbp-perf-$uver
-    orig=$work/honor-fmbp-perf_$uver.orig.tar.gz
-    if [ -f "$out/${orig##*/}" ]; then
-        cp "$out/${orig##*/}" "$orig"     # reuse an earlier download
-    else
-        curl -fsSL -o "$orig" "https://github.com/yhshzh/honor-fmbp-perf/archive/v$uver/honor-fmbp-perf-$uver.tar.gz"
-    fi
-    sum=$(cat "$here/honor-fmbp-perf/SHA256")     # update together with debian/changelog
-    echo "$sum  $orig" | sha256sum -c --quiet - ||
-        { echo "build.sh: ${orig##*/} doesn't match honor-fmbp-perf/SHA256 (if it is an old copy, delete it from $out)" >&2; exit 1; }
-    tar -xzf "$orig" -C "$work"
-    [ -d "$src" ] || { echo "unexpected tarball layout (no ${src##*/}/)" >&2; exit 1; }
-    cp -a "$here/honor-fmbp-perf/debian" "$src/debian"
-    ;;
-honor-fmbp-libfprint-sdcp)
+else
+    # upstream source ($orig, unpacks to $src) plus $pkg/debian
     ver=$(dpkg-parsechangelog -l "$here/$pkg/debian/changelog" -S Version)
     uver=${ver%-*}
     src=$work/$pkg-$uver
     orig=$work/${pkg}_$uver.orig.tar.gz
-    commit=$(cat "$here/$pkg/UPSTREAM_COMMIT")   # git checks the content against the hash
-    git init -q --bare "$work/libfprint.git"
-    git -C "$work/libfprint.git" fetch -q --depth 1 \
-        https://gitlab.freedesktop.org/libfprint/libfprint.git "$commit"
-    git -C "$work/libfprint.git" archive --format=tar.gz --prefix="$pkg-$uver/" -o "$orig" "$commit"
+    case $pkg in
+    honor-fmbp-perf)
+        if [ -f "$out/${orig##*/}" ]; then
+            cp "$out/${orig##*/}" "$orig"     # reuse an earlier download
+        else
+            curl -fsSL -o "$orig" "https://github.com/yhshzh/honor-fmbp-perf/archive/v$uver/honor-fmbp-perf-$uver.tar.gz"
+        fi
+        sum=$(cat "$here/$pkg/SHA256")     # update together with debian/changelog
+        echo "$sum  $orig" | sha256sum -c --quiet - ||
+            { echo "build.sh: ${orig##*/} doesn't match $pkg/SHA256 (if it is an old copy, delete it from $out)" >&2; exit 1; }
+        ;;
+    honor-fmbp-libfprint-sdcp)
+        commit=$(cat "$here/$pkg/UPSTREAM_COMMIT")   # git checks the content against the hash
+        git init -q --bare "$work/libfprint.git"
+        git -C "$work/libfprint.git" fetch -q --depth 1 \
+            https://gitlab.freedesktop.org/libfprint/libfprint.git "$commit"
+        git -C "$work/libfprint.git" archive --format=tar.gz --prefix="$pkg-$uver/" -o "$orig" "$commit"
+        ;;
+    esac
     tar -xzf "$orig" -C "$work"
+    [ -d "$src" ] || { echo "unexpected tarball layout (no ${src##*/}/)" >&2; exit 1; }
     cp -a "$here/$pkg/debian" "$src/debian"
-    ;;
-esac
+fi
 
 (cd "$src" && dpkg-buildpackage "$@")
 

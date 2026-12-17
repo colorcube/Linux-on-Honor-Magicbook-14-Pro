@@ -3,5 +3,4 @@
 usr/include
 usr/lib/${DEB_HOST_MULTIARCH}/pkgconfig
 usr/lib/${DEB_HOST_MULTIARCH}/libfprint-2.so
-usr/lib/${DEB_HOST_MULTIARCH}/libfprint-2.so.2
 usr/share/metainfo

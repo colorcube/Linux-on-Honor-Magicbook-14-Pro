@@ -6,7 +6,8 @@ Comment: Repackages upstream freedesktop.org libfprint, branch feature/sdcp-v2
  at commit 2d7c5277, with the patches in debian/patches/. 0001-0006 (EgisTec
  ET171 device support, SDCP core and egismoc fixes) and 0100 are by Philip
  Walsh, 0007 is upstream commit d8641635 by lichenggang, 0008 is merge request
- 666 by Lukas Thomann. The ET171 support was informed by EvernightFedora's earlier ET171 work against
+ 666 by Lukas Thomann, 0009-0012 are upstream fixes by Marco Trevisan (0010 and
+ 0012 adapted), 0013 is by Manuel Rüger. The ET171 support was informed by EvernightFedora's earlier ET171 work against
  the TenSeventy7 libfprint fork, re-authored here for the upstream sdcp-v2 base.
  The authoritative per-file copyright and authorship remain in the upstream
  source headers within the .orig tarball.

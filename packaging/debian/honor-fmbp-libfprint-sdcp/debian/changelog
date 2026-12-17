@@ -1,9 +1,19 @@
 honor-fmbp-libfprint-sdcp (1.94.10+sdcpv2-honor10) resolute; urgency=medium
 
   * Build from colorcube/Linux-on-Honor-Magicbook-14-Pro (packaging/debian),
-    moved from drphilth/honor-fmbp-libfprint-sdcp. Same upstream commit,
-    patches and build options as honor9; the patches are now a plain quilt
-    series in debian/patches.
+    moved from drphilth/honor-fmbp-libfprint-sdcp. Same upstream commit and
+    build options as honor9; the patches are now a plain quilt series in
+    debian/patches.
+  * Add fixes for malformed replies from a USB device, which fprintd handles as
+    root:
+    - patches 0009-0011: fpcmoc fixes from 1.94.100, including a stack buffer
+      overflow.
+    - patch 0012: egismoc length checks from 1.94.100, adapted to the SDCP
+      branch.
+    - patch 0013: double free in the SDCP connect check.
+  * Ship a hwdb entry for USB autosuspend of the FPC 10a5:9924, which Ubuntu's
+    libfprint doesn't have.
+  * README.Debian: note that the EgisTec sensor is not authenticated.
   * Update the package description, which still described the fork used before
     honor5.
   * Set myself as Maintainer.

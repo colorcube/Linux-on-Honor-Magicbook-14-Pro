@@ -6,20 +6,18 @@
 %:
 	dh $@ --buildsystem=meson
 
-# egismoc (EgisTec ET171) + fpcmoc (FPC 10a5:9924 / 9b24, the other FMB-P sensor);
-# no udev bits (the stock libfprint-2-2 deb already ships rules/hwdb and stays
-# installed — this package must not collide with it). Both drivers are needed:
-# this library wins over the stock one via ld.so.conf.d, so a driver missing
+# Both FMB-P sensors need their driver here (egismoc: EgisTec ET171, fpcmoc: FPC
+# 10a5:9924): this library wins over the stock one via ld.so.conf.d, so a driver missing
 # here is missing for fprintd altogether.
+# No upstream udev files: the stock libfprint-2-2 ships them and stays installed. The one
+# ID missing there is in debian/61-honor-fmbp-fprint.hwdb.
 override_dh_auto_configure:
 	dh_auto_configure -- \
 		-Ddrivers=egismoc,fpcmoc \
-		-Dgtk-examples=false \
 		-Dintrospection=false \
 		-Ddoc=false \
 		-Dudev_rules=disabled \
-		-Dudev_hwdb=disabled \
-		-Dinstalled-tests=false
+		-Dudev_hwdb=disabled
 
 # Stage the full meson install in debian/tmp and let the .install file
 # cherry-pick ONLY the private-dir library + ld.so.conf.d entry — the deb must
@@ -28,6 +26,3 @@ override_dh_auto_configure:
 # debian/<pkg>/, bypassing dh_install.
 override_dh_auto_install:
 	dh_auto_install --destdir=debian/tmp
-
-# Upstream tests need umockdev fixtures for devices we don't build; skip.
-override_dh_auto_test:
