@@ -1,0 +1,12 @@
+#!/bin/sh
+set -e
+
+#DEBHELPER#
+
+# Replace the in-tree huawei-wmi if it is loaded, so the FMB-P hotkeys work without a reboot.
+if [ "$1" = configure ] && grep -q '^huawei_wmi ' /proc/modules 2>/dev/null; then
+    { modprobe -r huawei-wmi && modprobe huawei-wmi; } 2>/dev/null ||
+        echo "huawei-wmi-fmbp-dkms: could not reload huawei-wmi; the new module is used after the next reboot" >&2
+fi
+
+exit 0

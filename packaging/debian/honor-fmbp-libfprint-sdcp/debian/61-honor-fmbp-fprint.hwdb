@@ -1,0 +1,6 @@
+# honor-fmbp-libfprint-sdcp: USB autosuspend for the FPC 10a5:9924 fingerprint reader,
+# as in libfprint MR 666. The stock libfprint's hwdb has the EgisTec 1c7a:05aa but not
+# this one.
+usb:v10A5p9924*
+ ID_AUTOSUSPEND=1
+ ID_PERSIST=0

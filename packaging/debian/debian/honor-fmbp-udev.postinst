@@ -1,0 +1,17 @@
+#!/bin/sh
+set -e
+
+#DEBHELPER#
+
+# Make the quirks live without a reboot: rebuild the hwdb now and replay add events so
+# the inhibit rules apply to input devices that already exist.
+if [ "$1" = configure ] && [ -d /run/udev ]; then
+    # --usr: the file udev's own dpkg trigger rebuilds. An /etc/udev/hwdb.bin takes
+    # precedence over it, so refresh that one only if it already exists.
+    systemd-hwdb --usr update >/dev/null 2>&1 || true
+    [ ! -e /etc/udev/hwdb.bin ] || systemd-hwdb update >/dev/null 2>&1 || true
+    udevadm control --reload >/dev/null 2>&1 || true
+    udevadm trigger --subsystem-match=input --action=add >/dev/null 2>&1 || true
+fi
+
+exit 0

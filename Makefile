@@ -2,7 +2,8 @@
 # SPDX-FileCopyrightText: 2026 René Fritz and the Linux-on-Honor-Magicbook-14-Pro contributors
 #
 # Installs the files the distribution packages ship, in the /usr layout. Used by the
-# Fedora spec and the Arch PKGBUILD, so a new file is added here once:
+# Fedora spec, the Arch PKGBUILD and debian/rules, so a new file is added here once (and
+# to the Fedora %files and the Debian *.install lists, which assign it to a package):
 #
 #   make install DESTDIR=/tmp/root           # everything below
 #   make install-udev DESTDIR=... UDEVDIR=... # one part: dsdt udev battery tools dkms
@@ -10,7 +11,7 @@
 # Override the directories on the command line (not via the environment, so a
 # builder's PREFIX etc. can't change the package layout).
 #
-# Distribution-specific files (dracut/mkinitcpio config, presets, the Fedora DKMS
+# Distribution-specific files (dracut/mkinitcpio/initramfs-tools config, presets, the Fedora DKMS
 # helper, docs) stay in the packaging. install.sh installs into /etc for a local
 # setup without packages and doesn't use this.
 
@@ -28,14 +29,22 @@ INSTALL     = install
 
 DKMS_DIRS := honor-fmbp-hwmon honor-fmbp-kbdlight huawei-wmi-dkms
 
-.PHONY: all install install-dsdt install-udev install-battery install-tools install-dkms
+.PHONY: all install check-dsdt install-dsdt install-udev install-battery install-tools install-dkms
 
 # nothing to build; a bare `make` (e.g. a packaging tool's build step) must not install into /
 all:
 
 install: install-dsdt install-udev install-battery install-tools install-dkms
 
-install-dsdt:
+# The kernel only applies an override whose OEM revision exceeds the firmware's (2 up to
+# BIOS 1.16): refuse to ship a table it would silently ignore.
+check-dsdt:
+	for a in dsdt/prebuilt/dsdt.global.aml dsdt/prebuilt/dsdt.chinese.aml; do \
+		rev=$$(od -An -tu4 -j24 -N4 $$a | tr -d ' '); \
+		[ "$${rev:-0}" -gt 2 ] || { echo "$$a: OEM revision '$$rev' is not > 2" >&2; exit 1; }; \
+	done
+
+install-dsdt: check-dsdt
 	$(INSTALL) -Dm644 -t $(DESTDIR)$(DATADIR)/dsdt \
 		dsdt/prebuilt/dsdt.global.aml dsdt/prebuilt/dsdt.chinese.aml dsdt/prebuilt/fix.global.patch
 	$(INSTALL) -Dm755 dsdt/honor-fmbp-dsdt-select $(DESTDIR)$(SBINDIR)/honor-fmbp-dsdt-select

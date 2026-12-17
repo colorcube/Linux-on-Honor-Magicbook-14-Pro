@@ -13,8 +13,8 @@ limit.
 ## Status
 
 Tested on BIOS 1.13 (global), Fedora 44/45, kernel 7.3, and by contributors on BIOS
-1.16/1.18, Chinese units, Arch/CachyOS. Since **BIOS 1.17** the firmware DSDT loads
-without the override; it is then only needed for the touchscreen
+1.16/1.18, Chinese units, Arch/CachyOS and Ubuntu 26.10. Since **BIOS 1.17** the
+firmware DSDT loads without the override; it is then only needed for the touchscreen
 ([docs/bios.md](docs/bios.md)). Details: [docs/testing.md](docs/testing.md).
 
 | Component | Stock kernel ≥ 7.0 | With this repo | Details |
@@ -27,7 +27,7 @@ without the override; it is then only needed for the touchscreen
 | Keyboard backlight | ❌ | ✅ DKMS | [fixes/honor-fmbp-kbdlight/](fixes/honor-fmbp-kbdlight/) |
 | Fan RPM in `sensors` | ❌ (the EC controls the fans) | ✅ DKMS | [fixes/honor-fmbp-hwmon/](fixes/honor-fmbp-hwmon/) |
 | Fingerprint FPC `10a5:9924` | ❌ | ✅ patched libfprint | [fixes/libfprint/](fixes/libfprint/) |
-| Fingerprint EgisTec `1c7a:05aa` | ❌ | external fork | [fixes/libfprint/](fixes/libfprint/) |
+| Fingerprint EgisTec `1c7a:05aa` | ❌ | ✅ Ubuntu package, external fork elsewhere | [fixes/libfprint/](fixes/libfprint/) |
 | Charge limit | stored but ignored | ✅ preset pairs 40/70, 70/90, 95/100 | [fixes/battery/](fixes/battery/) |
 | Caps-Lock and mic-mute LEDs | ✅ | ✅ | [keyboard](docs/hardware/keyboard.md) |
 | Wi-Fi, Bluetooth, audio, webcam, lid, suspend (s2idle) | ✅ | ✅ | [docs/hardware/](docs/hardware/) |
@@ -83,13 +83,33 @@ The script builds and installs the main hardware package, optional HDR EDID, and
 matching fingerprint driver. See [docs/install/arch.md](docs/install/arch.md) for
 details, custom DSDT builds, and uninstall instructions.
 
+### Ubuntu
+
+Disable **Secure Boot** in the firmware (F2) first. Then:
+
+```bash
+sudo apt install git build-essential dpkg-dev debhelper dh-dkms
+git clone https://github.com/colorcube/Linux-on-Honor-Magicbook-14-Pro.git
+cd Linux-on-Honor-Magicbook-14-Pro
+packaging/debian/build.sh
+cd packaging/debian/out
+sudo apt install ./honor-magicbook-pro-14_*.deb ./honor-fmbp-{dsdt,udev,battery,tools}_*.deb \
+                 ./honor-fmbp-{hwmon,kbdlight}-dkms_*.deb ./huawei-wmi-fmbp-dkms_*.deb
+sudo reboot
+sudo honor-fmbp-diag
+```
+
+The packages are built from [`packaging/debian/`](packaging/debian/) (Ubuntu 26.04 and
+later). Details and a remastered installer ISO for fresh installs are in
+[docs/install/ubuntu.md](docs/install/ubuntu.md).
+
 ### Other distributions
 
-- **Ubuntu:** use drphilth's PPA ([honor-magicbook-pro-14-ubuntu](https://github.com/drphilth/honor-magicbook-pro-14-ubuntu)).
 - **Fedora-based with Secure Boot:** [Evernight Vista](https://copr.fedorainfracloud.org/coprs/evernightvista/evernight-vista)
   ships a kernel with the DSDT built in. To install it on the FMB-P, use the **Honor Edition**
   ISO from SourceForge: it includes the FMB-P drivers and the DSDT fix, so you don't need our
   COPR packages there.
+- **Debian:** the Ubuntu packages should work (`packaging/debian/build.sh`); reports welcome.
 - **Others:** `install.sh` also supports apt/initramfs-tools on a best-effort basis.
 
 We're happy to build packages for other distributions if someone can test them, so
@@ -111,7 +131,7 @@ BIOS history: [docs/bios.md](docs/bios.md). Hardware probe:
 ## License
 
 Code is GPL-2.0 (`-or-later`, or `-only` where the source requires it); the libfprint
-patch is LGPL-2.1-or-later; documentation is CC-BY-4.0. Prebuilt DSDT tables are
+patches are LGPL-2.1-or-later; documentation is CC-BY-4.0. Prebuilt DSDT tables are
 minimally patched derivatives of HONOR's firmware for owners of this hardware. Per-file
 details are in [REUSE.toml](REUSE.toml) and the SPDX headers.
 
@@ -119,4 +139,4 @@ details are in [REUSE.toml](REUSE.toml) and the SPDX headers.
 
 - [Fedora discussion that got things going](https://discussion.fedoraproject.org/t/fedora42-workstation-work-badly-in-honor-magicbook-14-pro/154790)
 - [denis-bb/honor-fmb-p-dsdt](https://github.com/denis-bb/honor-fmb-p-dsdt), the first DSDT fix
-- [drphilth/honor-magicbook-pro-14-ubuntu](https://github.com/drphilth/honor-magicbook-pro-14-ubuntu), Ubuntu packages
+- [drphilth/honor-magicbook-pro-14-ubuntu](https://github.com/drphilth/honor-magicbook-pro-14-ubuntu), where the Ubuntu packages started

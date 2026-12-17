@@ -1,0 +1,2 @@
+# Our own helper at a fixed path: dpkg does not guarantee /usr/sbin is on PATH.
+honor-fmbp-dsdt: command-with-path-in-maintainer-script

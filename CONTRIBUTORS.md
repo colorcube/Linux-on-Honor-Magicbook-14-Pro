@@ -13,7 +13,7 @@ away.
 
 | Who | What | Where |
 |---|---|---|
-| [@drphilth](https://github.com/drphilth) (Philip Walsh) | DSDT root-cause analysis, minimal DSDT patch and build pipeline, touchscreen PowerResource, Chinese-SKU derivation, keyboard backlight driver, udev rules, battery service, Ubuntu packages | `dsdt/`, `fixes/honor-fmbp-kbdlight/`, `fixes/udev/`, `fixes/battery/`, `docs/dsdt-root-cause.md`, [honor-magicbook-pro-14-ubuntu](https://github.com/drphilth/honor-magicbook-pro-14-ubuntu) |
+| [@drphilth](https://github.com/drphilth) (Philip Walsh) | DSDT root-cause analysis, minimal DSDT patch and build pipeline, touchscreen PowerResource, Chinese-SKU derivation, keyboard backlight driver, udev rules, battery service, EgisTec `1c7a:05aa` SDCP patches for libfprint, Ubuntu packages | `dsdt/`, `fixes/honor-fmbp-kbdlight/`, `fixes/udev/`, `fixes/battery/`, `docs/dsdt-root-cause.md`, [honor-magicbook-pro-14-ubuntu](https://github.com/drphilth/honor-magicbook-pro-14-ubuntu) |
 | [@denis-bb](https://github.com/denis-bb) | first public DSDT fix and stock disassemblies, HDR EDID, many tests | [honor-fmb-p-dsdt](https://github.com/denis-bb/honor-fmb-p-dsdt), #1 #9 #14 #16 |
 | [@tsukasagenesis](https://github.com/tsukasagenesis) | installer, fan RPM driver, Fn-key map, libfprint fallback, battery preset mechanism, S3 analysis, ACPI notes, BIOS 1.18 hardware test (#22), Limine rescue-hook fix (#45) | PR #21, `install.sh`, `fixes/honor-fmbp-hwmon/`, `fixes/huawei-wmi-dkms/`, `docs/acpi-dsm-notes.md` |
 | [@nikube](https://github.com/nikube) | root cause and hwdb fix for the touchpad ghost brightness keys, libfprint USB-reset finding, status overview | `fixes/udev/61-honor-fmbp-touchpad.hwdb`, #3 #10 #21 |

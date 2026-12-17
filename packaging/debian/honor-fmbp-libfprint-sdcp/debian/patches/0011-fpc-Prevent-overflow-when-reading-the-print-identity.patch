@@ -1,0 +1,40 @@
+From aab784d3be89dfac2cccbf1009cdf874191ae14a Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Marco=20Trevisan=20=28Trevi=C3=B1o=29?= <mail@3v1n0.net>
+Date: Tue, 30 Jun 2026 13:22:20 +0200
+Subject: [PATCH 11/13] fpc: Prevent overflow when reading the print identity
+
+Reported by: Keith Linneman (LinnemanLabs)
+
+(cherry picked from commit c025abcd155a26c62b51c716b241a7132635e2ff)
+---
+ libfprint/drivers/fpcmoc/fpc.c | 8 ++++++--
+ 1 file changed, 6 insertions(+), 2 deletions(-)
+
+diff --git a/libfprint/drivers/fpcmoc/fpc.c b/libfprint/drivers/fpcmoc/fpc.c
+index 3bd0e72..b831b06 100644
+--- a/libfprint/drivers/fpcmoc/fpc.c
++++ b/libfprint/drivers/fpcmoc/fpc.c
+@@ -583,14 +583,18 @@ fpc_print_from_data (FpiDeviceFpcMoc *self, fpc_fid_data_t *fid_data)
+   FpPrint *print = NULL;
+   GVariant *data;
+   GVariant *uid;
++  guint32 identity_size;
+   g_autofree gchar *userid = NULL;
+ 
+-  userid = g_strndup ((gchar *) fid_data->identity, fid_data->identity_size);
++  identity_size = MIN (fid_data->identity_size, sizeof (fid_data->identity));
++  g_warn_if_fail (identity_size <= sizeof (fid_data->identity));
++
++  userid = g_strndup ((gchar *) fid_data->identity, identity_size);
+   print = fp_print_new (FP_DEVICE (self));
+ 
+   uid = g_variant_new_fixed_array (G_VARIANT_TYPE_BYTE,
+                                    fid_data->identity,
+-                                   fid_data->identity_size,
++                                   identity_size,
+                                    1);
+ 
+   data = g_variant_new ("(y@ay)",
+-- 
+2.55.0
+

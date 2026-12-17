@@ -1,0 +1,32 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: libfprint
+Source: https://gitlab.freedesktop.org/libfprint/libfprint/-/tree/feature/sdcp-v2
+Comment: Repackages upstream freedesktop.org libfprint, branch feature/sdcp-v2
+ (merge request 547, which adds the Microsoft SDCP match-on-chip protocol),
+ at commit 2d7c5277, with the patches in debian/patches/. 0001-0006 (EgisTec
+ ET171 device support, SDCP core and egismoc fixes) and 0100 are by Philip
+ Walsh, 0007 is upstream commit d8641635 by lichenggang, 0008 is merge request
+ 666 by Lukas Thomann, 0009-0012 are upstream fixes by Marco Trevisan (0010 and
+ 0012 adapted), 0013 is by Manuel Rüger. The ET171 support was informed by EvernightFedora's earlier ET171 work against
+ the TenSeventy7 libfprint fork, re-authored here for the upstream sdcp-v2 base.
+ The authoritative per-file copyright and authorship remain in the upstream
+ source headers within the .orig tarball.
+
+Files: *
+Copyright: 2007-2026 the libfprint authors (see individual source file headers)
+License: LGPL-2.1+
+
+Files: debian/*
+Copyright: 2026 Philip Walsh <packages@drphilth.com>
+ 2026 Manuel Rüger
+ 2026 René Fritz and the Linux-on-Honor-Magicbook-14-Pro contributors
+License: LGPL-2.1+
+
+License: LGPL-2.1+
+ This library is free software; you can redistribute it and/or modify it
+ under the terms of the GNU Lesser General Public License as published by
+ the Free Software Foundation; either version 2.1 of the License, or (at
+ your option) any later version.
+ .
+ On Debian systems, the complete text of the GNU Lesser General Public
+ License version 2.1 can be found in "/usr/share/common-licenses/LGPL-2.1".
