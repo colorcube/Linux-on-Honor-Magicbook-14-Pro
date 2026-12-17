@@ -58,18 +58,25 @@ start. Restart them:
 `sudo systemctl restart upower power-profiles-daemon` and, on KDE,
 `systemctl --user restart plasma-powerdevil`.
 
-**Fingerprint reader:** the packages don't touch libfprint, and Ubuntu's libfprint
-(1.95.2 on 26.10) supports neither sensor ("No devices available").
-`lsusb | grep -iE '10a5|1c7a'` tells which one you have; see
+**Fingerprint reader:** Ubuntu's libfprint (1.95.2 on 26.10) supports none of the FMB-P's
+sensors ("No devices available"). `lsusb | grep -iE '10a5|1c7a'` tells which one you have.
+For EgisTec `1c7a:05aa` and FPC `10a5:9924`, build
+`honor-fmbp-libfprint-sdcp` (from the repository root):
+
+```bash
+sudo apt install meson pkgconf libglib2.0-dev libgusb-dev libssl-dev
+packaging/debian/build.sh honor-fmbp-libfprint-sdcp
+sudo apt install ./packaging/debian/out/honor-fmbp-libfprint-sdcp_*.deb libpam-fprintd
+fprintd-enroll && fprintd-verify
+sudo pam-auth-update --enable fprintd     # login, lock screen and sudo
+```
+
+It takes precedence over Ubuntu's libfprint without replacing it; removing the package
+brings Ubuntu's back. Only these two drivers are in it, so other fingerprint readers (USB,
+for example) don't work while it is installed. If you dual-boot, Windows deletes the
+fingerprints enrolled in Linux from the EgisTec sensor; see
+`/usr/share/doc/honor-fmbp-libfprint-sdcp/README.Debian`. For FPC `10a5:a920` see
 [fixes/libfprint](../../fixes/libfprint/).
-- EgisTec `1c7a:05aa`: drphilth's
-  [`honor-fmbp-libfprint-sdcp`](https://github.com/drphilth/honor-fmbp-libfprint-sdcp)
-  (PPA or `./build.sh --binary`).
-- FPC `10a5:9924`: the same package with fpcmoc and libfprint MR !666 added, until
-  [drphilth/honor-fmbp-libfprint-sdcp#3](https://github.com/drphilth/honor-fmbp-libfprint-sdcp/pull/3)
-  is merged: `git clone -b fpc-9924 https://github.com/mrueg/honor-fmbp-libfprint-sdcp.git`,
-  then `./build.sh --binary` and `sudo apt install ./honor-fmbp-libfprint-sdcp_*_amd64.deb`.
-  Tested on an FMB-P with Ubuntu 26.10 (enroll, verify, other finger rejected).
 
 After the reboot, `journalctl -k -b | grep "Table Upgrade"` should show
 `override [DSDT-HONOR-ARL]`.
@@ -102,25 +109,11 @@ GNOME charge-limit presets and the battery settings in `/etc` go too).
 package: keep your version (`N`).
 
 Afterwards, stop the PPA from replacing your local build with its next release:
-- If you don't use anything else from it: `sudo apt purge honor-fmbp-archive-keyring`
-  (`purge`, because its `sources.list.d` entry is a conffile that `remove` leaves
-  behind), and remove any `ppa:drphilth/honor-fmbp` entry that `add-apt-repository`
-  created in `/etc/apt/sources.list.d`.
-- If you take the fingerprint package `honor-fmbp-libfprint-sdcp` from it (EgisTec
-  sensor), keep the PPA and allow only that package from it:
-  ```bash
-  sudo tee /etc/apt/preferences.d/honor-fmbp-ppa >/dev/null <<'EOF'
-  Package: *
-  Pin: release o=LP-PPA-drphilth-honor-fmbp
-  Pin-Priority: -1
-
-  Package: honor-fmbp-libfprint-sdcp
-  Pin: release o=LP-PPA-drphilth-honor-fmbp
-  Pin-Priority: 500
-  EOF
-  ```
-  `apt policy honor-fmbp-dsdt` then shows the PPA's 1.0.5 at priority -1, and only
-  `honor-fmbp-libfprint-sdcp` has a candidate from the PPA.
+`sudo apt purge honor-fmbp-archive-keyring` (`purge`, because its `sources.list.d` entry
+is a conffile that `remove` leaves behind), and remove any `ppa:drphilth/honor-fmbp` entry
+that `add-apt-repository` created in `/etc/apt/sources.list.d`. If you use its
+`honor-fmbp-libfprint-sdcp`, build that package here too (see "Fingerprint reader" above);
+it upgrades in place.
 
 ### Ubuntu 26.10 (kernel 7.3)
 

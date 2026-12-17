@@ -35,3 +35,9 @@ path = ["packaging/debian/debian/**", "packaging/debian/honor-fmbp-perf/debian/*
 precedence = "aggregate"
 SPDX-FileCopyrightText = ["2025-2026 Philip Walsh (drphilth)", "2025-2026 René Fritz and the Linux-on-Honor-Magicbook-14-Pro contributors (see CONTRIBUTORS.md)"]
 SPDX-License-Identifier = "GPL-2.0-or-later"
+
+[[annotations]]
+path = ["packaging/debian/honor-fmbp-libfprint-sdcp/**"]
+precedence = "override"
+SPDX-FileCopyrightText = ["The libfprint contributors", "2026 Philip Walsh (drphilth)", "2026 lichenggang", "2026 Lukas Thomann", "2026 Manuel Rüger", "2026 René Fritz and the Linux-on-Honor-Magicbook-14-Pro contributors (see CONTRIBUTORS.md)"]
+SPDX-License-Identifier = "LGPL-2.1-or-later"

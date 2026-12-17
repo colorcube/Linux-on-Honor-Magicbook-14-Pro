@@ -1,0 +1,104 @@
+honor-fmbp-libfprint-sdcp (1.94.10+sdcpv2-honor10) resolute; urgency=medium
+
+  * Build from colorcube/Linux-on-Honor-Magicbook-14-Pro (packaging/debian),
+    moved from drphilth/honor-fmbp-libfprint-sdcp. Same upstream commit,
+    patches and build options as honor9; the patches are now a plain quilt
+    series in debian/patches.
+  * Update the package description, which still described the fork used before
+    honor5.
+  * Set myself as Maintainer.
+
+ -- Manuel Rüger <manuel@rueg.eu>  Thu, 17 Dec 2026 12:00:00 +0100
+
+honor-fmbp-libfprint-sdcp (1.94.10+sdcpv2-honor9) resolute; urgency=medium
+
+  * Support the FPC 10a5:9924 sensor that some FMB-P units ship instead of
+    the EgisTec ET171 (honor-magicbook-pro-14-ubuntu issue #3). This library
+    wins over the stock libfprint via ld.so.conf.d and was built with egismoc
+    only, so on FPC units fprintd had no usable driver at all.
+    - patches/0007: fpcmoc 10a5:9b24 id, upstream commit d8641635
+      (lichenggang), released in 1.94.100 but newer than the pinned base.
+    - patches/0008: fpcmoc 10a5:9924 id and no USB reset on open (the reset
+      restarts the sensor firmware, which re-enumerates and leaves a stale
+      handle); libfprint MR 666 by Lukas Thomann, cherry-picked unchanged.
+    - debian/rules, arch/PKGBUILD: build drivers egismoc,fpcmoc.
+  * README, README.Debian, Arch install notes: document both sensor variants.
+
+ -- Manuel Rüger <manuel@rueg.eu>  Tue, 24 Nov 2026 13:07:00 +0100
+
+honor-fmbp-libfprint-sdcp (1.94.10+sdcpv2-honor8) resolute; urgency=medium
+
+  * patches/0004-sdcp-fix-intermittent-open-hang-on-short-host-privat.patch:
+    fix the intermittent fprintd hang from issue #1. About 1 generated SDCP
+    host key in 256 has a leading zero byte; fpi_sdcp_get_private_key()
+    rejected it, and fpi_sdcp_device_connect_complete() then returned on
+    g_return_if_fail (priv->host_private_key) without completing the open,
+    leaving the device claimed until fprintd was restarted. Keys are now
+    left-padded, and connect errors always complete the open.
+  * patches/0005-egismoc-fail-the-task-SSM-on-identify-and-finger-wai.patch:
+    a verify finger-wait timeout left the identify task SSM dangling, so the
+    next close completed twice (bogus "Operation was cancelled" from
+    ReleaseDevice plus a G_IS_TASK critical). Errors now fail the task SSM.
+  * patches/0006-egismoc-bounds-check-the-SDCP-ConnectResponse-agains.patch:
+    bounds-check the ConnectResponse against the device-supplied cert_m
+    length (out-of-bounds read on a malformed response).
+  * Hardware-verified on the FMB-P: a forced short host key reproduces the
+    hang with the previous build and opens and matches with this one; the
+    verify timeout no longer produces the critical.
+
+ -- Philip Walsh <packages@drphilth.com>  Wed, 07 Oct 2026 16:00:00 +0100
+
+honor-fmbp-libfprint-sdcp (1.94.10+sdcpv2-honor7) resolute; urgency=medium
+
+  * debian/patches-local/0100-skip-unshipped-tests-examples.patch: drop
+    subdir('tests')/subdir('examples') from meson.build. This package ships only
+    the private-dir egismoc runtime library, but upstream builds the test and
+    example executables unconditionally (no meson option gates them), needlessly
+    compiling and LTO-linking binaries we never install. The honor6 amd64 build
+    failed on Launchpad with no build log — the signature of the build VM being
+    killed during those unshipped executable links; scoping the build to just the
+    library removes them. The shipped library's build flags are unchanged
+    (functionally identical to the hardware-verified honor6). build.sh now folds
+    debian/patches-local/*.patch into the series after the upstream (MR 547) set.
+
+ -- Philip Walsh <packages@drphilth.com>  Tue, 07 Jul 2026 19:45:00 +0100
+
+honor-fmbp-libfprint-sdcp (1.94.10+sdcpv2-honor6) resolute; urgency=medium
+
+  * Package as 3.0 (quilt): pristine upstream libfprint 1.94.10 (feature/
+    sdcp-v2 @ 2d7c5277) as the .orig tarball, with the three-patch series
+    carried under debian/patches/. Replaces the earlier 3.0 (native) layout
+    that assembled the tree at build time via git clone — unusable for a
+    source-only PPA upload (Launchpad builders have no network). Version gains
+    a Debian revision (quilt requires one): +honor6 becomes -honor6.
+  * Drop the pre-Connect list command inherited from the fork lineage:
+    negative-tested as unnecessary on this branch, including from a cold
+    power-on with no prior host contact. SKIP_CONTROL_INIT retained (proven
+    required: open stalls on the first vendor control transfer without it).
+    Series commit 1 simplifies accordingly; no functional change otherwise.
+
+ -- Philip Walsh <packages@drphilth.com>  Fri, 03 Jul 2026 13:30:00 +0100
+
+honor-fmbp-libfprint-sdcp (1.94.10+sdcpv2-honor5) resolute; urgency=medium
+
+  * Rebase onto upstream libfprint feature/sdcp-v2 (MR 547) @ 2d7c5277,
+    replacing the TenSeventy7 fork base. Carries our 3-patch series
+    (fixes/fingerprint/sdcp-v2-series/): ET171 1c7a:05aa device support,
+    an SDCP-core fix (identified print not marked device-stored), and two
+    egismoc robustness fixes (short-interrupt-packet guard, SW-9000-only
+    duplicate check).
+  * IMPORTANT: enrollments made with +honor4 or earlier do not carry over
+    (new SDCP host print format); fprintd garbage-collects them on first
+    use — re-enroll after upgrading. See README.Debian.
+  * Hardware-verified 2026-07-03 (FMB-P): enroll, verify match/no-match,
+    lock-screen PAM unlock, suspend/resume reconnect.
+
+ -- Philip Walsh <packages@drphilth.com>  Fri, 03 Jul 2026 10:00:00 +0100
+
+honor-fmbp-libfprint-sdcp (1.94.9+sdcp-honor4) resolute; urgency=medium
+
+  * Formal Debian packaging (replaces the hand-assembled +honor3 deb):
+    dh/meson build, dependencies computed via shlibs, same private-directory
+    + ld.so.conf.d override layout.
+
+ -- Philip Walsh <packages@drphilth.com>  Thu, 02 Jul 2026 22:30:00 +0100

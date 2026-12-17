@@ -37,7 +37,9 @@ Copyright: Ayman Bagabas and the Linux kernel contributors
 License: GPL-2.0-only
 
 Files: fixes/libfprint/* fixes/legacy/libfprint-identity-fallback/* packaging/fedora/libfprint/*
+ packaging/debian/honor-fmbp-libfprint-sdcp/*
 Copyright: The libfprint contributors
+ 2026 Philip Walsh (drphilth)
 License: LGPL-2.1-or-later
 Comment: Not shipped in any binary package built from this source.
 

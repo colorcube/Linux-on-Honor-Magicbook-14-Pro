@@ -1,0 +1,9 @@
+0001-egismoc-add-EgisTec-ET171-1c7a-05aa-support.patch
+0002-sdcp-mark-identified-print-as-device-stored.patch
+0003-egismoc-guard-against-short-interrupt-packets-and-fi.patch
+0004-sdcp-fix-intermittent-open-hang-on-short-host-privat.patch
+0005-egismoc-fail-the-task-SSM-on-identify-and-finger-wai.patch
+0006-egismoc-bounds-check-the-SDCP-ConnectResponse-agains.patch
+0007-fpcmoc-Add-support-for-0x10A5-0x9B24.patch
+0008-fpcmoc-Add-support-for-0x10A5-0x9924.patch
+0100-skip-unshipped-tests-examples.patch

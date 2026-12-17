@@ -9,7 +9,8 @@ the Fedora packages in [`../fedora/`](../fedora/). User documentation:
 |---|---|
 | `debian/` | the `honor-fmbp` packaging; `build.sh` puts it at the top of an exported tree |
 | `honor-fmbp-perf/debian/` | separate source package for yhshzh's [honor-fmbp-perf](https://github.com/yhshzh/honor-fmbp-perf), built from its release tarball |
-| `build.sh` | `packaging/debian/build.sh [honor-fmbp\|honor-fmbp-perf] [dpkg-buildpackage args]`, results in `out/` |
+| `honor-fmbp-libfprint-sdcp/debian/` | separate source package: libfprint for the fingerprint readers, built from the upstream commit in `UPSTREAM_COMMIT` plus the series in `debian/patches/` |
+| `build.sh` | `packaging/debian/build.sh [honor-fmbp\|honor-fmbp-perf\|honor-fmbp-libfprint-sdcp] [dpkg-buildpackage args]`, results in `out/` |
 | `iso/` | remaster an Ubuntu desktop ISO with the DSDT and an offline install helper |
 
 The files shared with the other packages are installed by the [`Makefile`](../../Makefile)
@@ -25,4 +26,6 @@ For a new `honor-fmbp-perf` version, also update `honor-fmbp-perf/SHA256` (the r
 tarball's checksum, checked by `build.sh`).
 
 Origin: [drphilth/honor-magicbook-pro-14-ubuntu](https://github.com/drphilth/honor-magicbook-pro-14-ubuntu)
-(packages 1.0.0–1.0.5); this tree continues its version history.
+(packages 1.0.0–1.0.5) and
+[drphilth/honor-fmbp-libfprint-sdcp](https://github.com/drphilth/honor-fmbp-libfprint-sdcp)
+(up to honor8); this tree continues their version history.

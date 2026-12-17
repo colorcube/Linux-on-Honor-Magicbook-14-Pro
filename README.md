@@ -27,7 +27,7 @@ firmware DSDT loads without the override; it is then only needed for the touchsc
 | Keyboard backlight | ❌ | ✅ DKMS | [fixes/honor-fmbp-kbdlight/](fixes/honor-fmbp-kbdlight/) |
 | Fan RPM in `sensors` | ❌ (the EC controls the fans) | ✅ DKMS | [fixes/honor-fmbp-hwmon/](fixes/honor-fmbp-hwmon/) |
 | Fingerprint FPC `10a5:9924` | ❌ | ✅ patched libfprint | [fixes/libfprint/](fixes/libfprint/) |
-| Fingerprint EgisTec `1c7a:05aa` | ❌ | external fork | [fixes/libfprint/](fixes/libfprint/) |
+| Fingerprint EgisTec `1c7a:05aa` | ❌ | ✅ Ubuntu package, external fork elsewhere | [fixes/libfprint/](fixes/libfprint/) |
 | Charge limit | stored but ignored | ✅ preset pairs 40/70, 70/90, 95/100 | [fixes/battery/](fixes/battery/) |
 | Caps-Lock and mic-mute LEDs | ✅ | ✅ | [keyboard](docs/hardware/keyboard.md) |
 | Wi-Fi, Bluetooth, audio, webcam, lid, suspend (s2idle) | ✅ | ✅ | [docs/hardware/](docs/hardware/) |
@@ -131,7 +131,7 @@ BIOS history: [docs/bios.md](docs/bios.md). Hardware probe:
 ## License
 
 Code is GPL-2.0 (`-or-later`, or `-only` where the source requires it); the libfprint
-patch is LGPL-2.1-or-later; documentation is CC-BY-4.0. Prebuilt DSDT tables are
+patches are LGPL-2.1-or-later; documentation is CC-BY-4.0. Prebuilt DSDT tables are
 minimally patched derivatives of HONOR's firmware for owners of this hardware. Per-file
 details are in [REUSE.toml](REUSE.toml) and the SPDX headers.
 

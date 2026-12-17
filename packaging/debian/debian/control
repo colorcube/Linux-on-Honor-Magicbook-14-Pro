@@ -21,7 +21,8 @@ Depends: honor-fmbp-dsdt (= ${binary:Version}),
          firmware-sof-signed,
          ${misc:Depends}
 Recommends: libpam-fprintd
-Suggests: honor-fmbp-perf,
+Suggests: honor-fmbp-libfprint-sdcp,
+          honor-fmbp-perf,
           gnome-shell-extension-manager
 Description: HONOR MagicBook Pro 14 2025 (FMB-P) support (metapackage)
  Installs everything needed to run Debian or Ubuntu on the HONOR MagicBook

@@ -6,8 +6,8 @@ The FMB-P ships with one of several sensors in the power button. Check yours wit
 
 | USB ID | Sensor | Status |
 |---|---|---|
-| `10a5:9924` | FPC L:2407 (most global units) | patch below, upstream MR [!666](https://gitlab.freedesktop.org/libfprint/libfprint/-/merge_requests/666) open; Ubuntu: see the [Ubuntu guide](../../docs/install/ubuntu.md) |
-| `1c7a:05aa` | EgisTec ET171 (Chinese units, some others) | SDCP fork: [drphilth/honor-fmbp-libfprint-sdcp](https://github.com/drphilth/honor-fmbp-libfprint-sdcp) (Ubuntu package of the same name); guide: [westi77](https://github.com/westi77/magic_book_pro_14_linux_guide/blob/main/Fingerprint-1c7a.md) |
+| `10a5:9924` | FPC L:2407 (most global units) | patch below, upstream MR [!666](https://gitlab.freedesktop.org/libfprint/libfprint/-/merge_requests/666) open; Ubuntu: `honor-fmbp-libfprint-sdcp` (below) |
+| `1c7a:05aa` | EgisTec ET171 (Chinese units, some others) | SDCP fork: [drphilth/honor-fmbp-libfprint-sdcp](https://github.com/drphilth/honor-fmbp-libfprint-sdcp) (Arch); Ubuntu: `honor-fmbp-libfprint-sdcp` (below); guide: [westi77](https://github.com/westi77/magic_book_pro_14_linux_guide/blob/main/Fingerprint-1c7a.md) |
 | `10a5:a920` | FPC (other variant) | fork: [feraxtx/libfprint-10a5-a920](https://github.com/feraxtx/libfprint-10a5-a920) |
 
 ## FPC 10a5:9924
@@ -28,6 +28,11 @@ needed.
 yourself, use [`../../packaging/fedora/libfprint/`](../../packaging/fedora/libfprint/).
 
 **Arch:** see [docs/install/arch.md](../../docs/install/arch.md#fingerprint).
+
+**Ubuntu:** `honor-fmbp-libfprint-sdcp` supports both this sensor and the EgisTec
+`1c7a:05aa`. It is built from
+[`../../packaging/debian/honor-fmbp-libfprint-sdcp/`](../../packaging/debian/honor-fmbp-libfprint-sdcp/);
+see the [Ubuntu guide](../../docs/install/ubuntu.md#2-build-and-install-the-packages).
 
 ```sh
 git clone https://gitlab.freedesktop.org/libfprint/libfprint && cd libfprint
@@ -50,5 +55,6 @@ It works, but it can't tell enrolled fingers apart.
 - **nikube**: found that the USB reset is the real problem.
 - **codethinki**: upstream MR !666 (reset skip, no fallback).
 - **mrueg**: pointed to the upstream MRs.
-- **westi77**, **DoMaLo**, **drphilth**: EgisTec `1c7a:05aa`. **feraxhp**: FPC `10a5:a920`.
+- **drphilth**: EgisTec `1c7a:05aa` SDCP patches and the `honor-fmbp-libfprint-sdcp` package.
+- **westi77**, **DoMaLo**: EgisTec `1c7a:05aa`. **feraxhp**: FPC `10a5:a920`.
 - **colorcube**, **DemoxDev**: early sensor research (#6).

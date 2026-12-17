@@ -6,15 +6,18 @@
 #
 #   packaging/debian/build.sh [honor-fmbp] [dpkg-buildpackage args]
 #   packaging/debian/build.sh honor-fmbp-perf [dpkg-buildpackage args]
+#   packaging/debian/build.sh honor-fmbp-libfprint-sdcp [dpkg-buildpackage args]
 #
 #   default args: -us -uc -b (binary packages, unsigned)
 #
 # honor-fmbp (native) is built from the tracked files of this checkout, including
 # uncommitted changes to them (not untracked files), with packaging/debian/debian at the
 # top of the tree. honor-fmbp-perf is built from yhshzh's release tarball (downloaded)
-# with packaging/debian/honor-fmbp-perf/debian. Results go to $OUT (default
+# with packaging/debian/honor-fmbp-perf/debian. honor-fmbp-libfprint-sdcp is built from a
+# pinned upstream libfprint commit (fetched with git) with
+# packaging/debian/honor-fmbp-libfprint-sdcp/debian. Results go to $OUT (default
 # packaging/debian/out). Needs: git, dpkg-dev, debhelper, dh-dkms; curl for the perf
-# tarball.
+# tarball; the Build-Depends in its debian/control for libfprint.
 set -eu
 
 top=$(git -C "$(dirname "$0")" rev-parse --show-toplevel)
@@ -23,7 +26,7 @@ out=${OUT:-$here/out}
 
 pkg=honor-fmbp
 case "${1:-}" in
-    honor-fmbp|honor-fmbp-perf) pkg=$1; shift ;;
+    honor-fmbp|honor-fmbp-perf|honor-fmbp-libfprint-sdcp) pkg=$1; shift ;;
 esac
 [ $# -gt 0 ] || set -- -us -uc -b
 
@@ -57,6 +60,19 @@ honor-fmbp-perf)
     tar -xzf "$orig" -C "$work"
     [ -d "$src" ] || { echo "unexpected tarball layout (no ${src##*/}/)" >&2; exit 1; }
     cp -a "$here/honor-fmbp-perf/debian" "$src/debian"
+    ;;
+honor-fmbp-libfprint-sdcp)
+    ver=$(dpkg-parsechangelog -l "$here/$pkg/debian/changelog" -S Version)
+    uver=${ver%-*}
+    src=$work/$pkg-$uver
+    orig=$work/${pkg}_$uver.orig.tar.gz
+    commit=$(cat "$here/$pkg/UPSTREAM_COMMIT")   # git checks the content against the hash
+    git init -q --bare "$work/libfprint.git"
+    git -C "$work/libfprint.git" fetch -q --depth 1 \
+        https://gitlab.freedesktop.org/libfprint/libfprint.git "$commit"
+    git -C "$work/libfprint.git" archive --format=tar.gz --prefix="$pkg-$uver/" -o "$orig" "$commit"
+    tar -xzf "$orig" -C "$work"
+    cp -a "$here/$pkg/debian" "$src/debian"
     ;;
 esac
 

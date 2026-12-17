@@ -14,7 +14,8 @@ honor-fmbp (1.1.1) resolute; urgency=medium
     initramfs-tools hook fails the build instead of leaving the table out;
     purge leaves the files alone once install.sh has taken over.
   * honor-magicbook-pro-14: only suggest gnome-shell-extension-manager, which
-    pulled GNOME Shell and gdm3 into other desktops.
+    pulled GNOME Shell and gdm3 into other desktops. Suggest
+    honor-fmbp-libfprint-sdcp, now built from the same repository.
   * Set myself as Maintainer.
 
  -- Manuel Rüger <manuel@rueg.eu>  Wed, 16 Dec 2026 12:00:00 +0100
