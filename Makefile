@@ -2,7 +2,8 @@
 # SPDX-FileCopyrightText: 2026 René Fritz and the Linux-on-Honor-Magicbook-14-Pro contributors
 #
 # Installs the files the distribution packages ship, in the /usr layout. Used by the
-# Fedora spec and the Arch PKGBUILD, so a new file is added here once:
+# Fedora spec, the Arch PKGBUILD and debian/rules, so a new file is added here once (and
+# to the Fedora %files and the Debian *.install lists, which assign it to a package):
 #
 #   make install DESTDIR=/tmp/root           # everything below
 #   make install-udev DESTDIR=... UDEVDIR=... # one part: dsdt udev battery tools dkms
@@ -10,7 +11,7 @@
 # Override the directories on the command line (not via the environment, so a
 # builder's PREFIX etc. can't change the package layout).
 #
-# Distribution-specific files (dracut/mkinitcpio config, presets, the Fedora DKMS
+# Distribution-specific files (dracut/mkinitcpio/initramfs-tools config, presets, the Fedora DKMS
 # helper, docs) stay in the packaging. install.sh installs into /etc for a local
 # setup without packages and doesn't use this.
 

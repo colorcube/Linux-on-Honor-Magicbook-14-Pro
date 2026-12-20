@@ -7,6 +7,7 @@ msdm.*
 dsdt/out/
 dsdt/original/
 .copr/out/
+packaging/debian/out/
 
 # Arch packaging artifacts
 packaging/arch/*/src/
