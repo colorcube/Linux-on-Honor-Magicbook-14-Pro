@@ -27,6 +27,10 @@ sudo reboot
 sudo honor-fmbp-diag
 ```
 
+Releases after 1.1.1 also have the debs attached: download them from the
+[releases page](https://github.com/colorcube/Linux-on-Honor-Magicbook-14-Pro/releases) into
+an empty directory and run the same `apt install` there, without building.
+
 Use `apt install ./…`, not `dpkg -i`: apt fetches the dependencies from the Ubuntu
 archive first, so the maintainer scripts (which pick the DSDT variant and rebuild the
 initramfs) don't stop on a missing one. `build.sh` takes the tracked files of your checkout, including uncommitted

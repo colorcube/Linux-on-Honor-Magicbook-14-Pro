@@ -17,9 +17,10 @@ in the repository root; `debian/*.install` assigns them to the packages. The bui
 if a file isn't assigned.
 
 Releasing: add a `debian/changelog` entry (`dch -v <version>`; keep the version in step
-with `packaging/fedora/honor-fmbp/honor-fmbp.spec`), then
-`build.sh`. Install the debs as described in
-[docs/install/ubuntu.md](../../docs/install/ubuntu.md#2-build-and-install-the-packages).
+with `packaging/fedora/honor-fmbp/honor-fmbp.spec`) before tagging. When the GitHub release
+is published, [`release-debs.yml`](../../.github/workflows/release-debs.yml) builds both
+source packages and attaches the debs. It fails if the changelog version isn't the tag's
+(`v<version>`). To rebuild the debs of an existing release, run the workflow by hand with its tag.
 
 For a new `honor-fmbp-perf` version, also update `honor-fmbp-perf/SHA256` (the release
 tarball's checksum, checked by `build.sh`).

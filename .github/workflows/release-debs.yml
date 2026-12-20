@@ -1,0 +1,52 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# SPDX-FileCopyrightText: 2026 René Fritz and the Linux-on-Honor-Magicbook-14-Pro contributors
+#
+# Builds the Debian/Ubuntu packages of a published release and attaches them to it. Run it
+# by hand to (re)build the packages of an existing release.
+name: Release debs
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag of an existing release, e.g. v1.1.2
+        required: true
+
+permissions:
+  contents: write # upload release assets
+
+env:
+  TAG: ${{ inputs.tag || github.event.release.tag_name }}
+
+jobs:
+  debs:
+    runs-on: ubuntu-26.04 # the oldest supported release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ env.TAG }}
+          persist-credentials: false
+
+      - name: Check that debian/changelog has the release's version
+        run: |
+          ver=$(dpkg-parsechangelog -l packaging/debian/debian/changelog -S Version)
+          [ "v$ver" = "$TAG" ] || { echo "::error::debian/changelog is at $ver, the release is $TAG"; exit 1; }
+
+      - name: Install the build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends curl git
+          sudo apt-get build-dep -y --no-install-recommends \
+            ./packaging/debian ./packaging/debian/honor-fmbp-perf
+
+      - name: Build
+        run: |
+          packaging/debian/build.sh honor-fmbp
+          packaging/debian/build.sh honor-fmbp-perf
+
+      - name: Attach the debs to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$TAG" packaging/debian/out/*.deb --clobber --repo "$GITHUB_REPOSITORY"
