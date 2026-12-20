@@ -10,6 +10,7 @@ the Fedora packages in [`../fedora/`](../fedora/). User documentation:
 | `debian/` | the `honor-fmbp` packaging; `build.sh` puts it at the top of an exported tree |
 | `honor-fmbp-perf/debian/` | separate source package for yhshzh's [honor-fmbp-perf](https://github.com/yhshzh/honor-fmbp-perf), built from its release tarball |
 | `build.sh` | `packaging/debian/build.sh [honor-fmbp\|honor-fmbp-perf] [dpkg-buildpackage args]`, results in `out/` |
+| `iso/` | remaster an Ubuntu desktop ISO with the DSDT and an offline install helper |
 
 The files shared with the other packages are installed by the [`Makefile`](../../Makefile)
 in the repository root; `debian/*.install` assigns them to the packages. The build fails
