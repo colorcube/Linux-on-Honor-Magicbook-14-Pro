@@ -201,7 +201,7 @@ Then:
    firmware's variant can't be detected. Keep the default, global, unless you know the
    firmware is the Chinese variant (GNVS at `0x67E19018`); the variant is not the sales
    region (#15). Non-interactive: `sudo SKU=chinese ASSUME_YES=1 …/honor-fmbp-install.sh`.
-   Chose the wrong one? Re-run with `SKU=global` or `SKU=chinese`.
+   A re-run keeps the earlier choice; to change it, re-run with `SKU=global` or `SKU=chinese`.
 
    ```bash
    sudo /media/cdrom/honor-fmbp/honor-fmbp-install.sh      # or /cdrom/honor-fmbp/...

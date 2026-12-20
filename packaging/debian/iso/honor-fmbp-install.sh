@@ -29,7 +29,7 @@
 #
 # BIOS SKU: the script asks for the DSDT variant (it can't be detected from the live
 # session), default global. Non-interactive: SKU=global|chinese.
-# An explicit SKU also replaces the choice of an earlier run.
+# A re-run keeps the earlier choice unless SKU is given.
 #
 # The local repo is expected next to this script at ./repo (built by
 # build-install-iso.sh); override with REPO=/path for testing.
@@ -211,37 +211,38 @@ if [ "${ASSUME_YES:-0}" != 1 ]; then
   [ "$ans" = YES ] || { echo "aborted — nothing written."; exit 1; }
 fi
 # ---- BIOS SKU: global or Chinese ------------------------------------------------
-# Detection can't work from here: /sys shows the global override this ISO booted,
-# not the firmware's table. An explicit SKU= wins over a force file in the target.
+# Detection can't work from here: /sys shows the global override this ISO booted, not the
+# firmware's table. A requested variant is pinned in the target's force file; without a
+# request SKU stays empty and honor-fmbp-dsdt-select decides: it keeps an earlier selection,
+# or else takes the running override's variant (global).
 FORCE_FILE="$TARGET/etc/honor-fmbp/dsdt-force"
-forced=""
-if [ -e "$FORCE_FILE" ]; then forced="$(tr -d '[:space:]' < "$FORCE_FILE")"; fi
-if [ -n "${SKU:-}" ]; then
-  :
-elif [ -n "$forced" ]; then
-  echo ">> using the existing $FORCE_FILE (to change it: SKU=global|chinese)"
-  SKU="$forced"
-elif [ "${ASSUME_YES:-0}" != 1 ]; then
-  echo "   This live session runs the GLOBAL corrected DSDT, so the firmware's DSDT variant"
-  echo "   (global or Chinese: they differ only in NVS addresses) can't be detected here."
-  echo "   Global is right for almost every unit, INCLUDING many bought in China, and is the"
-  echo "   hardware-tested table. Choose Chinese only if you know this unit's firmware is"
-  echo "   the Chinese variant (GNVS at 0x67E19018, e.g. seen in a stock boot); if in doubt,"
-  echo "   keep global. You can switch later: echo chinese | sudo tee /etc/honor-fmbp/dsdt-force"
-  printf "   Use the Chinese DSDT variant? [y/N]: "
-  read -r ans </dev/tty || ans=""
-  case "$ans" in y|Y|yes|YES) SKU=chinese ;; *) SKU=global ;; esac
+sel="$TARGET/usr/lib/honor-fmbp/acpi/dsdt.aml"
+SKU="${SKU:-}"
+if [ -z "$SKU" ]; then
+  if [ -e "$FORCE_FILE" ]; then
+    SKU="$(tr -d '[:space:]' < "$FORCE_FILE")"
+    echo ">> using the existing $FORCE_FILE (to change it: SKU=global|chinese)"
+  elif [ -e "$sel" ]; then
+    echo ">> keeping the DSDT selected earlier (to change it: SKU=global|chinese)"
+  elif [ "${ASSUME_YES:-0}" != 1 ]; then
+    echo "   This live session runs the GLOBAL corrected DSDT, so the firmware's DSDT variant"
+    echo "   (global or Chinese: they differ only in NVS addresses) can't be detected here."
+    echo "   Global is right for almost every unit, INCLUDING many bought in China, and is the"
+    echo "   hardware-tested table. Choose Chinese only if you know this unit's firmware is"
+    echo "   the Chinese variant (GNVS at 0x67E19018, e.g. seen in a stock boot); if in doubt,"
+    echo "   keep global. You can switch later: echo chinese | sudo tee /etc/honor-fmbp/dsdt-force"
+    printf "   Use the Chinese DSDT variant? [y/N]: "
+    read -r ans </dev/tty || ans=""
+    case "$ans" in y|Y|yes|YES) SKU=chinese ;; esac
+  fi
 fi
-SKU="${SKU:-global}"
 case "$SKU" in
-  # global isn't pinned: honor-fmbp-dsdt-select still checks that this is an FMB-P, and
-  # can correct the variant once the firmware's own table is visible
-  global)  [ "$forced" = global ] || rm -f "$FORCE_FILE"
-           echo ">> BIOS SKU: global" ;;
-  chinese) mkdir -p "$(dirname "$FORCE_FILE")"
-           echo chinese > "$FORCE_FILE"
-           echo ">> BIOS SKU: chinese (pinned in $FORCE_FILE)" ;;
-  *)       echo "!! SKU must be 'global' or 'chinese', got '$SKU' (from SKU= or $FORCE_FILE)"; exit 1 ;;
+  "") echo ">> BIOS SKU: automatic (global unless another one was selected or detected)" ;;
+  global|chinese)
+      mkdir -p "$(dirname "$FORCE_FILE")"
+      echo "$SKU" > "$FORCE_FILE"
+      echo ">> BIOS SKU: $SKU (pinned in $FORCE_FILE)" ;;
+  *)  echo "!! SKU must be 'global' or 'chinese', got '$SKU' (from SKU= or $FORCE_FILE)"; exit 1 ;;
 esac
 
 for m in $MOUNTS; do
@@ -283,11 +284,10 @@ else
 fi
 
 # If the packages were installed already (a re-run, e.g. with another SKU), apt doesn't run
-# the postinst again: apply the selection now. A no-op if it is unchanged. While an override
-# is live the select script keeps an existing selection, so drop one that wasn't requested.
-sel="$TARGET/usr/lib/honor-fmbp/acpi/dsdt.aml"
-cmp -s "$sel" "$TARGET/usr/share/honor-fmbp/dsdt/dsdt.$SKU.aml" || rm -f "$sel"
-chroot "$TARGET" /usr/sbin/honor-fmbp-dsdt-select || echo "!! honor-fmbp-dsdt-select failed (see above)"
+# the postinst again: apply the selection now. A no-op if it is unchanged. This also retries
+# a rebuild that failed in the postinst; the old initramfs would still hold the old table.
+chroot "$TARGET" /usr/sbin/honor-fmbp-dsdt-select \
+  || { echo "!! honor-fmbp-dsdt-select failed (see above) — DO NOT REBOOT; investigate (is /boot full?)."; exit 1; }
 
 # ---- verify the DSDT actually landed in the INSTALLED initramfs ---------------
 echo ">> verifying the corrected DSDT is baked into the installed initramfs"
@@ -301,7 +301,10 @@ else
   v=none
   echo "   selected DSDT: <none>"
 fi
-[ "$v" = "$SKU" ] || { echo "!! $SKU was requested, but the selected DSDT is: $v — DO NOT REBOOT; investigate."; exit 1; }
+case " ${SKU:-global chinese} " in   # without a request, any shipped table is fine
+  *" $v "*) ;;
+  *) echo "!! wrong DSDT selected: $v (requested: ${SKU:-any}) — DO NOT REBOOT; investigate."; exit 1 ;;
+esac
 # List the initramfs with whichever tool the target's generator provides:
 # initramfs-tools ships lsinitramfs, dracut ships lsinitrd. Both show the early
 # cpio's kernel/firmware/acpi/dsdt.aml entry.
