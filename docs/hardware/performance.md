@@ -48,6 +48,11 @@ right away with `sudo systemctl start honor-perf`. Use `honor-perf status|high|b
 or Fn+P. Since v0.1.1 the power profile (balanced/performance) is synced over D-Bus,
 which works with both tuned-ppd (Fedora's default) and power-profiles-daemon.
 
+**Ubuntu package:** `packaging/debian/build.sh honor-fmbp-perf`, then
+`sudo apt install ./packaging/debian/out/honor-fmbp-perf_*.deb` (suggested by
+`honor-magicbook-pro-14`, not installed by it), built from
+[`packaging/debian/honor-fmbp-perf/`](../../packaging/debian/honor-fmbp-perf/).
+
 Measured on a global FMB-P (Core Ultra 9 285H, BIOS 1.13, Fedora 45), full load on AC:
 
 | Setup | Package power | PL1 / PL2 |
