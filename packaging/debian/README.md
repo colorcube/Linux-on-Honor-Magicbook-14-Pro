@@ -8,7 +8,8 @@ the Fedora packages in [`../fedora/`](../fedora/). User documentation:
 | Path | Content |
 |---|---|
 | `debian/` | the `honor-fmbp` packaging; `build.sh` puts it at the top of an exported tree |
-| `build.sh` | `packaging/debian/build.sh [honor-fmbp] [dpkg-buildpackage args]`, results in `out/` |
+| `honor-fmbp-perf/debian/` | separate source package for yhshzh's [honor-fmbp-perf](https://github.com/yhshzh/honor-fmbp-perf), built from its release tarball |
+| `build.sh` | `packaging/debian/build.sh [honor-fmbp\|honor-fmbp-perf] [dpkg-buildpackage args]`, results in `out/` |
 
 The files shared with the other packages are installed by the [`Makefile`](../../Makefile)
 in the repository root; `debian/*.install` assigns them to the packages. The build fails
@@ -18,6 +19,9 @@ Releasing: add a `debian/changelog` entry (`dch -v <version>`; keep the version 
 with `packaging/fedora/honor-fmbp/honor-fmbp.spec`), then
 `build.sh`. Install the debs as described in
 [docs/install/ubuntu.md](../../docs/install/ubuntu.md#2-build-and-install-the-packages).
+
+For a new `honor-fmbp-perf` version, also update `honor-fmbp-perf/SHA256` (the release
+tarball's checksum, checked by `build.sh`).
 
 Origin: [drphilth/honor-magicbook-pro-14-ubuntu](https://github.com/drphilth/honor-magicbook-pro-14-ubuntu)
 (packages 1.0.0–1.0.5); this tree continues its version history.

@@ -1,0 +1,8 @@
+honor-fmbp-perf (0.1.4-1) resolute; urgency=medium
+
+  * Initial Debian package of yhshzh's honor-fmbp-perf v0.1.4, built from the
+    upstream release (from drphilth/honor-magicbook-pro-14-ubuntu#10). 0.1.4
+    reads the flat debugfs replies of huawei-wmi with the platform_profile
+    series (huawei-wmi-fmbp-dkms on kernel 7.3).
+
+ -- Manuel Rüger <manuel@rueg.eu>  Thu, 10 Dec 2026 20:05:15 +0100
