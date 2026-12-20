@@ -5,7 +5,7 @@
 
 %global hwmon_ver    1.0
 %global kbdlight_ver 1.1
-%global wmi_ver      7.3.1
+%global wmi_ver      7.3.2
 
 Name:           honor-fmbp
 Version:        1.1.1
