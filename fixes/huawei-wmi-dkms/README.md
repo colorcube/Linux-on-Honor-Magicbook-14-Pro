@@ -70,7 +70,7 @@ driver it needs 0.1.4 or later, which reads the series' new debugfs `call` outpu
 `platform_profile` may show the previous mode after `honor-perf high|balanced` until the
 EC reports the next mode change.
 
-If you're using Evernight Vista 45.0 and the kernel is updated to 7.4.0, performance mode is supported.
+If you're using Evernight Vista 45.0（Plan on Jan 1st,2027 release）and the kernel is updated to 7.4.0, performance mode is supported.
 
 ## Regenerate
 
