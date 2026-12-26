@@ -1,0 +1,1 @@
+rm_conffile /etc/dracut.conf.d/10-honor-fmbp-dsdt.conf 1.0.8~

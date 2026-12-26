@@ -30,3 +30,8 @@ precedence = "aggregate"
 SPDX-FileCopyrightText = ["Ayman Bagabas and the Linux kernel contributors", "2024 egormanga", "2026 tsukasagenesis", "2026 Fuwei Xie", "2026 Eren Özen", "2026 Cian Ruane"]
 SPDX-License-Identifier = "GPL-2.0-only"
 
+[[annotations]]
+path = ["packaging/debian/debian/**", "packaging/debian/honor-fmbp-perf/debian/**", "packaging/debian/honor-fmbp-perf/SHA256"]
+precedence = "aggregate"
+SPDX-FileCopyrightText = ["2025-2026 Philip Walsh (drphilth)", "2025-2026 René Fritz and the Linux-on-Honor-Magicbook-14-Pro contributors (see CONTRIBUTORS.md)"]
+SPDX-License-Identifier = "GPL-2.0-or-later"
