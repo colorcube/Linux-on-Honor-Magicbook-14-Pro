@@ -1,0 +1,28 @@
+#!/usr/bin/make -f
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# SPDX-FileCopyrightText: 2026 Philip Walsh (drphilth)
+# SPDX-FileCopyrightText: 2026 René Fritz and the Linux-on-Honor-Magicbook-14-Pro contributors
+
+%:
+	dh $@ --buildsystem=meson
+
+# Both FMB-P sensors need their driver here (egismoc: EgisTec ET171, fpcmoc: FPC
+# 10a5:9924): this library wins over the stock one via ld.so.conf.d, so a driver missing
+# here is missing for fprintd altogether.
+# No upstream udev files: the stock libfprint-2-2 ships them and stays installed. The one
+# ID missing there is in debian/61-honor-fmbp-fprint.hwdb.
+override_dh_auto_configure:
+	dh_auto_configure -- \
+		-Ddrivers=egismoc,fpcmoc \
+		-Dintrospection=false \
+		-Ddoc=false \
+		-Dudev_rules=disabled \
+		-Dudev_hwdb=disabled
+
+# Stage the full meson install in debian/tmp and let the .install file
+# cherry-pick ONLY the private-dir library + ld.so.conf.d entry — the deb must
+# never ship files at libfprint-2-2's public paths (headers, pkgconfig, the
+# public .so). Single-binary packages otherwise install straight into
+# debian/<pkg>/, bypassing dh_install.
+override_dh_auto_install:
+	dh_auto_install --destdir=debian/tmp

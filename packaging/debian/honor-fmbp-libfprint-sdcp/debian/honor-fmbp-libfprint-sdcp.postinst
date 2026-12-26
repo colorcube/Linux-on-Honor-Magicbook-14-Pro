@@ -1,0 +1,11 @@
+#!/bin/sh
+set -e
+
+#DEBHELPER#
+
+# dpkg's ldconfig trigger runs only after this script; refresh the cache now so the
+# restarted fprintd loads this library.
+if [ "$1" = "configure" ]; then
+    ldconfig
+    systemctl try-restart fprintd.service 2>/dev/null || true
+fi

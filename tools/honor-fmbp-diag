@@ -396,12 +396,12 @@ if [[ -n ${PKG[honor-fmbp-perf]} || $PERF_UNIT == active ]]; then
         finding "thermald runs without --adaptive."
     fi
 fi
-if ((FMBP)) && [[ ${PKG[libfprint]}${PKG[libfprint-2-2]} != *honor* && -z ${PKG[honor-fmbp-libfprint-sdcp]} ]]; then
+if ((FMBP)) && [[ ${PKG[libfprint]}${PKG[libfprint-2-2]} != *honor* ]]; then
+    fp=""
     case $FP_ID in
-        10a5:9924) fp="a libfprint with MR !666 (fixes/libfprint)" ;;
-        1c7a:05aa) fp="the SDCP libfprint fork (fixes/libfprint)" ;;
+        10a5:9924) [[ -n ${PKG[honor-fmbp-libfprint-sdcp]} ]] || fp="a libfprint with MR !666 (Ubuntu: honor-fmbp-libfprint-sdcp; fixes/libfprint)" ;;
+        1c7a:05aa) [[ -n ${PKG[honor-fmbp-libfprint-sdcp]} ]] || fp="the SDCP libfprint (Ubuntu: honor-fmbp-libfprint-sdcp; fixes/libfprint)" ;;
         10a5:a920) fp="feraxtx's libfprint fork (fixes/libfprint)" ;;
-        *) fp="" ;;
     esac
     [[ -n $fp ]] && finding "Fingerprint sensor $FP_ID needs $fp; ignore this if enrolling already works."
 fi

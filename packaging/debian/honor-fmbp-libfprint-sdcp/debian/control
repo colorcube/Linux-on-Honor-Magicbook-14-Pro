@@ -1,0 +1,34 @@
+Source: honor-fmbp-libfprint-sdcp
+Section: misc
+Priority: optional
+Maintainer: Manuel Rüger <manuel@rueg.eu>
+Build-Depends: debhelper-compat (= 13),
+               meson (>= 0.61),
+               pkgconf,
+               libglib2.0-dev,
+               libgusb-dev,
+               libssl-dev
+Standards-Version: 4.7.0
+Rules-Requires-Root: no
+Homepage: https://gitlab.freedesktop.org/libfprint/libfprint/-/merge_requests/547
+Vcs-Browser: https://github.com/colorcube/Linux-on-Honor-Magicbook-14-Pro/tree/main/packaging/debian/honor-fmbp-libfprint-sdcp
+
+Package: honor-fmbp-libfprint-sdcp
+Architecture: amd64
+Depends: ${shlibs:Depends}, ${misc:Depends}
+Enhances: fprintd
+Description: SDCP libfprint override for the HONOR MagicBook Pro 14 fingerprint readers
+ Fingerprint support for both common FMB-P sensors, in one library:
+  * EgisTec ET171 (1c7a:05aa): egismoc driver with Microsoft's SDCP
+    match-on-chip protocol, from upstream libfprint's feature/sdcp-v2 branch
+    (merge request 547) plus device support and fixes;
+  * FPC 10a5:9924: fpcmoc driver with libfprint merge request 666 (device id,
+    no USB reset on open).
+ The FPC 10a5:a920 variant is not covered.
+ .
+ Stopgap package: the library is installed to a private directory
+ (/usr/lib/x86_64-linux-gnu/honor-fmbp/) and preferred over the stock
+ libfprint-2.so.2 through ld.so.conf.d ordering, for all programs; it contains
+ only these two drivers. No distribution file is replaced: removing the
+ package brings the stock libfprint back. Not needed any more once a libfprint
+ release supports these sensors.

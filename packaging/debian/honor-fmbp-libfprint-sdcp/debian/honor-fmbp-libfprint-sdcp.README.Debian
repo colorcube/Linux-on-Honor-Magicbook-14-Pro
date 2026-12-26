@@ -1,0 +1,75 @@
+honor-fmbp-libfprint-sdcp — usage notes
+=======================================
+
+Which sensor do you have?
+-------------------------
+FMB-P units have either the EgisTec ET171 (USB 1c7a:05aa) or an FPC sensor;
+check `lsusb`. This package supports the ET171 and the FPC 10a5:9924, but not
+the FPC 10a5:a920.
+
+Getting started
+---------------
+1. Enroll a finger: GNOME Settings → Users → Fingerprint Login (or
+   `fprintd-enroll`). The ET171 takes 15 touches; the FPC asks for its own
+   number. The power button IS the fingerprint sensor.
+2. Enable fingerprint auth: `sudo pam-auth-update --enable fprintd`.
+3. A press of the power button at power-on is cached and presented to the
+   login screen — you usually won't need a second touch at GDM.
+
+*** IMPORTANT: dual-booting Windows DESTROYS your Linux enrollments ***
+-----------------------------------------------------------------------
+Verified on the ET171; not known for the FPC sensor.
+
+This is a match-on-chip sensor (Microsoft SDCP): fingerprints are stored on
+the sensor itself. The Windows biometric stack, at every boot (merely
+reaching the Windows login screen — no login, no finger scan needed),
+reconciles the sensor's on-chip storage against its own credential database
+and DELETES any template it doesn't recognise — including all Linux
+enrollments. Verified by experiment on this hardware (2026-07-02):
+
+  - Linux → reboot → Linux:                     enrollment survives
+  - Linux → Windows (login or not) → Linux:     Linux enrollments WIPED
+  - The wipe is one-directional: Linux never touches Windows Hello prints.
+  - An empty Windows Hello (no fingerprints enrolled in Windows) does NOT
+    prevent the wipe.
+
+THE FIX — if you dual-boot, disable the fingerprint device in Windows:
+
+    Windows: Device Manager → Biometric devices →
+             right-click the Egis/fingerprint device → Disable device
+
+With the device disabled, the Windows biometric stack never claims the
+sensor and Linux enrollments survive Windows boots (verified end-to-end).
+Trade-off: Windows Hello fingerprint login stops working — with this sensor
+you get fingerprint login in EITHER Linux OR Windows, not both. If you keep
+it enabled in Windows instead, you must re-enroll in Linux after every
+Windows boot.
+
+If fingerprint login suddenly stops matching after you've been in Windows,
+this is why: check `fprintd-list $USER`, then re-enroll (or apply the fix).
+
+The sensor is not authenticated
+-------------------------------
+SDCP is meant to prove that the reader is genuine. The libfprint branch this
+package builds doesn't finish that check: it never verifies the signatures the
+device sends. Matching works normally, but someone with physical access who
+replaces or emulates the reader isn't stopped by SDCP. The FPC sensor doesn't
+use SDCP at all.
+
+Optional: more retry tolerance at the lock screen
+-------------------------------------------------
+The GDM login greeter already allows 3 scan attempts. The lock screen and
+sudo default to 1. To allow retries there, edit /etc/pam.d/common-auth and
+append options to the pam_fprintd.so line, e.g.:
+
+    auth [success=2 default=ignore] pam_fprintd.so timeout=10 max-tries=3
+
+(pam-auth-update preserves local option edits on that line. Keep the line
+free of inline comments.)
+
+About this package
+------------------
+The package description (`apt show honor-fmbp-libfprint-sdcp`) says what it
+contains and how it takes precedence over the stock libfprint; the origin of
+each patch is in the copyright file. Remove the package to go back to the stock
+libfprint.

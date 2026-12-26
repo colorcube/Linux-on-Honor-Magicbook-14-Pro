@@ -1,0 +1,39 @@
+From e150fa69fa2d769d172fdf0e8273f4686adc943c Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Manuel=20R=C3=BCger?= <manuel@rueg.eu>
+Date: Thu, 17 Dec 2026 20:09:52 +0100
+Subject: [PATCH 13/13] sdcp: fix a double free when the device key is rejected
+
+fpi_sdcp_verify_connect() frees cert_public_pkey after checking the model
+signature but keeps the pointer. If the device public key or the device
+signature is then rejected, the cleanup at out: frees it again, and the key
+may still be referenced by the certificate. Clear both key pointers when
+freeing them.
+---
+ libfprint/fpi-sdcp.c | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/libfprint/fpi-sdcp.c b/libfprint/fpi-sdcp.c
+index dfec6bb..ba0656a 100644
+--- a/libfprint/fpi-sdcp.c
++++ b/libfprint/fpi-sdcp.c
+@@ -946,7 +946,7 @@ fpi_sdcp_verify_connect (GBytes       *host_private_key,
+             }
+ 
+           fp_dbg ("SDCP model signature verified successfully");
+-          EVP_PKEY_free (cert_public_pkey);
++          g_clear_pointer (&cert_public_pkey, EVP_PKEY_free);
+ 
+           /* Verify(pk_d, H(C001||h_f||pk_f), s_d) */
+ 
+@@ -978,7 +978,7 @@ fpi_sdcp_verify_connect (GBytes       *host_private_key,
+             }
+ 
+           fp_dbg ("SDCP device signature verified successfully");
+-          EVP_PKEY_free (device_public_pkey);
++          g_clear_pointer (&device_public_pkey, EVP_PKEY_free);
+         }
+       X509_free (cert);
+     }
+-- 
+2.55.0
+
