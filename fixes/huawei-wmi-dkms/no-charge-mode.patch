@@ -1,0 +1,157 @@
+Take out platform-profile-v6/base/0002 (battery thresholds through \SBCM) again; see README.md.
+
+--- a/drivers/platform/x86/huawei-wmi.c
++++ b/drivers/platform/x86/huawei-wmi.c
+@@ -39,8 +39,6 @@
+ enum {
+ 	BATTERY_THRESH_GET		= 0x00001103, /* \GBTT */
+ 	BATTERY_THRESH_SET		= 0x00001003, /* \SBTT */
+-	BATTERY_CHARGE_MODE_GET		= 0x00001603, /* \GBCM */
+-	BATTERY_CHARGE_MODE_SET		= 0x00001503, /* \SBCM */
+ 	FN_LOCK_GET			= 0x00000604, /* \GFRS */
+ 	FN_LOCK_SET			= 0x00000704, /* \SFRS */
+ 	MICMUTE_LED_SET			= 0x00000b04, /* \SMLS */
+@@ -85,7 +83,6 @@ enum hwmi_profile_state {
+ struct huawei_wmi {
+ 	struct wmi_device *wdev;
+ 	bool battery_available;
+-	bool charge_mode_available;
+ 	bool fn_lock_available;
+ 
+ 	struct huawei_wmi_debug debug;
+@@ -560,70 +557,6 @@ static void huawei_wmi_kbd_backlight_setup(struct device *dev)
+ 
+ /* Battery protection */
+ 
+-/*
+- * Newer firmware also has \GBCM and \SBCM ("battery charge mode"). \GBCM
+- * returns the charge mode, a parameter of unknown meaning and the two
+- * thresholds in bytes 1 to 4, and \SBCM takes them in bytes 2 to 5.
+- *
+- * On the MateBook 16 (CREM-WXX9), the EC only enforces the end threshold
+- * from \GBTT in charge modes 1 to 3, and 0/0 means no limit. \GBTT also
+- * returns thresholds set through \SBCM, but not the other way round.
+- * \SBTT 0/0 switches the EC to mode 4 ("smart charge"), which ignores the
+- * thresholds, and a later \SBTT write does not always switch it back, so
+- * write through \SBCM in mode 1 instead.
+- */
+-#define HWMI_CHARGE_MODE_THRESHOLDS	1
+-#define HWMI_CHARGE_MODE_PRESET_LAST	3
+-
+-struct hwmi_charge_mode {
+-	u8 mode;
+-	u8 param;
+-	u8 start;
+-	u8 end;
+-};
+-
+-union hwmi_charge_mode_arg {
+-	u64 cmd;
+-	struct {
+-		u8 func[2];
+-		struct hwmi_charge_mode values;
+-	};
+-};
+-
+-static int huawei_wmi_charge_mode_get(struct huawei_wmi *huawei, struct hwmi_charge_mode *values)
+-{
+-	int len;
+-
+-	len = huawei_wmi_cmd(huawei, BATTERY_CHARGE_MODE_GET, (u8 *)values, sizeof(*values));
+-	if (len < 0)
+-		return len;
+-	if (len < sizeof(*values))
+-		return -ENODATA;
+-
+-	return 0;
+-}
+-
+-static int huawei_wmi_charge_mode_set(struct huawei_wmi *huawei, int start, int end)
+-{
+-	union hwmi_charge_mode_arg arg = { .cmd = BATTERY_CHARGE_MODE_SET };
+-	int err;
+-
+-	/* Keep the parameter byte reported by the firmware. */
+-	guard(mutex)(&huawei->wmi_lock);
+-	err = huawei_wmi_charge_mode_get(huawei, &arg.values);
+-	if (err)
+-		return err;
+-
+-	if (start == 0 && end == 100)
+-		end = 0;
+-
+-	arg.values.mode = HWMI_CHARGE_MODE_THRESHOLDS;
+-	arg.values.start = start;
+-	arg.values.end = end;
+-
+-	return huawei_wmi_cmd(huawei, arg.cmd, NULL, 0);
+-}
+-
+ #define HWMI_BATTERY_THRESHOLD_PAIR_SIZE	2
+ 
+ static int huawei_wmi_battery_get(struct huawei_wmi *huawei, int *start, int *end)
+@@ -633,25 +566,6 @@ static int huawei_wmi_battery_get(struct huawei_wmi *huawei, int *start, int *en
+ 
+ 	guard(mutex)(&huawei->wmi_lock);
+ 
+-	if (huawei->charge_mode_available) {
+-		struct hwmi_charge_mode values;
+-		int err;
+-
+-		err = huawei_wmi_charge_mode_get(huawei, &values);
+-		if (err)
+-			return err;
+-
+-		/* The thresholds are not used in the other charge modes. */
+-		if (values.mode < HWMI_CHARGE_MODE_THRESHOLDS ||
+-		    values.mode > HWMI_CHARGE_MODE_PRESET_LAST) {
+-			if (start)
+-				*start = 0;
+-			if (end)
+-				*end = 100;
+-			return 0;
+-		}
+-	}
+-
+ 	len = huawei_wmi_cmd(huawei, BATTERY_THRESH_GET, data, sizeof(data));
+ 	if (len < 0)
+ 		return len;
+@@ -664,10 +578,6 @@ static int huawei_wmi_battery_get(struct huawei_wmi *huawei, int *start, int *en
+ 	s = data[len - HWMI_BATTERY_THRESHOLD_PAIR_SIZE];
+ 	e = data[len - 1];
+ 
+-	/* A 0/0 pair means that charging is not limited. */
+-	if (huawei->charge_mode_available && !s && !e)
+-		e = 100;
+-
+ 	if (start)
+ 		*start = s;
+ 	if (end)
+@@ -684,9 +594,6 @@ static int huawei_wmi_battery_set(struct huawei_wmi *huawei, int start, int end)
+ 	if (start < 0 || end < 0 || start > 100 || end > 100)
+ 		return -EINVAL;
+ 
+-	if (huawei->charge_mode_available)
+-		return huawei_wmi_charge_mode_set(huawei, start, end);
+-
+ 	arg.cmd = BATTERY_THRESH_SET;
+ 	arg.args[2] = start;
+ 	arg.args[3] = end;
+@@ -849,17 +756,7 @@ static struct acpi_battery_hook huawei_wmi_battery_hook = {
+ static void huawei_wmi_battery_setup(struct device *dev)
+ {
+ 	struct huawei_wmi *huawei = dev_get_drvdata(dev);
+-	struct hwmi_charge_mode values;
+ 
+-	/*
+-	 * Some HWMI dispatchers may report success for unknown functions, and
+-	 * a stub \GBCM would return only zeroes.
+-	 */
+-	if (acpi_has_method(NULL, "\\GBCM") && acpi_has_method(NULL, "\\SBCM")) {
+-		guard(mutex)(&huawei->wmi_lock);
+-		huawei->charge_mode_available = !huawei_wmi_charge_mode_get(huawei, &values) &&
+-						memchr_inv(&values, 0, sizeof(values));
+-	}
+ 	huawei->battery_available = true;
+ 	if (huawei_wmi_battery_get(huawei, NULL, NULL)) {
+ 		huawei->battery_available = false;

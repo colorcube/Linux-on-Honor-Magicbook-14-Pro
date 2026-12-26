@@ -1,0 +1,90 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Fuwei Xie <12313607@mail.sustech.edu.cn>
+Date: Thu, 17 Dec 2026 16:39:49 +0800
+Subject: [PATCH 2/6] platform/x86: huawei-wmi: Share Fn Lock encodings between
+ ACPI and WMI
+
+Both interfaces encode off as 1 and on as 2. Give the values common
+names and use them when building the WMI argument instead of adding
+one to the sysfs value. The store path already accepts only 0 or 1.
+
+Leave the two read paths alone here. The WMI fallback also accepts
+leading zero padding, unlike the ACPI method.
+
+OpenAI Codex helped with the code, changelog and QEMU tests.
+
+Signed-off-by: Fuwei Xie <12313607@mail.sustech.edu.cn>
+---
+ drivers/platform/x86/huawei-wmi.c | 22 +++++++++++-----------
+ 1 file changed, 11 insertions(+), 11 deletions(-)
+
+diff --git a/drivers/platform/x86/huawei-wmi.c b/drivers/platform/x86/huawei-wmi.c
+index 9a00484..d0283b0 100644
+--- a/drivers/platform/x86/huawei-wmi.c
++++ b/drivers/platform/x86/huawei-wmi.c
+@@ -708,8 +708,8 @@ static void huawei_wmi_battery_exit(struct device *dev)
+ /* Fn lock */
+ 
+ /* GFRS byte[1] / SFRS byte[2] (FRSR) fn-lock state values */
+-#define FN_LOCK_ACPI_OFF	1
+-#define FN_LOCK_ACPI_ON		2
++#define FN_LOCK_OFF		1
++#define FN_LOCK_ON		2
+ #define FN_LOCK_ACPI_STAT_OK	0
+ 
+ /*
+@@ -719,13 +719,13 @@ static void huawei_wmi_battery_exit(struct device *dev)
+  *
+  * GFRS response buffer layout:
+  *   byte[0] = STAT (FN_LOCK_ACPI_STAT_OK = success)
+- *   byte[1] = FN_LOCK_ACPI_OFF (fn-lock off) or FN_LOCK_ACPI_ON (fn-lock on)
++ *   byte[1] = FN_LOCK_OFF (fn-lock off) or FN_LOCK_ON (fn-lock on)
+  *
+  * SFRS argument layout (CreateByteField(Arg0, 0x02, FRSR)):
+  *   Value is read from byte[2] of the integer argument, so it must be
+  *   passed as (value << 16):
+- *   (FN_LOCK_ACPI_OFF << 16) = fn-lock off (writes 0x55 to EC 0x6C)
+- *   (FN_LOCK_ACPI_ON  << 16) = fn-lock on  (writes 0x5A to EC 0x6C)
++ *   (FN_LOCK_OFF << 16) = fn-lock off (writes 0x55 to EC 0x6C)
++ *   (FN_LOCK_ON  << 16) = fn-lock on  (writes 0x5A to EC 0x6C)
+  */
+ 
+ static int huawei_acpi_fn_lock_get(int *on)
+@@ -751,11 +751,11 @@ static int huawei_acpi_fn_lock_get(int *on)
+ 		return -EIO;
+ 
+ 	switch (obj->buffer.pointer[1]) {
+-	case FN_LOCK_ACPI_OFF:
++	case FN_LOCK_OFF:
+ 		if (on)
+ 			*on = 0;
+ 		break;
+-	case FN_LOCK_ACPI_ON:
++	case FN_LOCK_ON:
+ 		if (on)
+ 			*on = 1;
+ 		break;
+@@ -775,11 +775,11 @@ static int huawei_acpi_fn_lock_set(int on)
+ 
+ 	/*
+ 	 * SFRS reads byte[2] of its argument via CreateByteField(Arg0, 0x02).
+-	 * on=0 → FRSR=FN_LOCK_ACPI_OFF → EC gets 0x55 (fn-lock off)
+-	 * on=1 → FRSR=FN_LOCK_ACPI_ON  → EC gets 0x5A (fn-lock on)
++	 * on=0 → FRSR=FN_LOCK_OFF → EC gets 0x55 (fn-lock off)
++	 * on=1 → FRSR=FN_LOCK_ON  → EC gets 0x5A (fn-lock on)
+ 	 */
+ 	acpi_arg.type = ACPI_TYPE_INTEGER;
+-	acpi_arg.integer.value = (on ? FN_LOCK_ACPI_ON : FN_LOCK_ACPI_OFF) << 16;
++	acpi_arg.integer.value = (on ? FN_LOCK_ON : FN_LOCK_OFF) << 16;
+ 
+ 	status = acpi_evaluate_object(NULL, "\\SFRS", &arg_list, &output);
+ 	if (ACPI_FAILURE(status))
+@@ -829,7 +829,7 @@ static int huawei_wmi_fn_lock_set(int on)
+ 
+ 	/* WMI fallback */
+ 	arg.cmd = FN_LOCK_SET;
+-	arg.args[2] = on + 1; // 0 undefined, 1 off, 2 on.
++	arg.args[2] = on ? FN_LOCK_ON : FN_LOCK_OFF;
+ 
+ 	return huawei_wmi_cmd(arg.cmd, NULL, 0);
+ }

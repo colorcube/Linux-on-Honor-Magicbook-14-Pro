@@ -1,0 +1,187 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Fuwei Xie <12313607@mail.sustech.edu.cn>
+Date: Thu, 17 Dec 2026 16:39:50 +0800
+Subject: [PATCH 3/6] platform/x86: huawei-wmi: Pass the controller to battery
+ attributes
+
+The combined thresholds file belongs to the Huawei platform device.
+The start and end files belong to the ACPI battery, whose driver data
+does not point to the Huawei controller.
+
+Use the platform device to find the controller for the per-battery
+attributes while the battery hook is registered. Pass that controller
+through the threshold helpers, including the reset quirk, so they no
+longer use the global pointer to select charge mode handling.
+
+Keep the firmware commands and threshold policy unchanged.
+
+OpenAI Codex helped with the code, changelog and QEMU tests.
+
+Signed-off-by: Fuwei Xie <12313607@mail.sustech.edu.cn>
+---
+ drivers/platform/x86/huawei-wmi.c | 40 +++++++++++++++++++------------
+ 1 file changed, 25 insertions(+), 15 deletions(-)
+
+diff --git a/drivers/platform/x86/huawei-wmi.c b/drivers/platform/x86/huawei-wmi.c
+index d0283b0..8963a48 100644
+--- a/drivers/platform/x86/huawei-wmi.c
++++ b/drivers/platform/x86/huawei-wmi.c
+@@ -465,12 +465,12 @@ static int huawei_wmi_charge_mode_set(int start, int end)
+ 	return huawei_wmi_cmd(arg.cmd, NULL, 0);
+ }
+ 
+-static int huawei_wmi_battery_get(int *start, int *end)
++static int huawei_wmi_battery_get(struct huawei_wmi *huawei, int *start, int *end)
+ {
+ 	u8 ret[HWMI_BUF_SIZE];
+ 	int err, i, s, e;
+ 
+-	if (huawei_wmi->charge_mode_available) {
++	if (huawei->charge_mode_available) {
+ 		struct hwmi_charge_mode values;
+ 
+ 		err = huawei_wmi_charge_mode_get(&values);
+@@ -500,7 +500,7 @@ static int huawei_wmi_battery_get(int *start, int *end)
+ 	} while (i > 2 && !ret[i--]);
+ 
+ 	/* A 0/0 pair means that charging is not limited. */
+-	if (huawei_wmi->charge_mode_available && !s && !e)
++	if (huawei->charge_mode_available && !s && !e)
+ 		e = 100;
+ 
+ 	if (start)
+@@ -511,7 +511,7 @@ static int huawei_wmi_battery_get(int *start, int *end)
+ 	return 0;
+ }
+ 
+-static int huawei_wmi_battery_set(int start, int end)
++static int huawei_wmi_battery_set(struct huawei_wmi *huawei, int start, int end)
+ {
+ 	union hwmi_arg arg;
+ 	int err;
+@@ -519,7 +519,7 @@ static int huawei_wmi_battery_set(int start, int end)
+ 	if (start < 0 || end < 0 || start > 100 || end > 100)
+ 		return -EINVAL;
+ 
+-	if (huawei_wmi->charge_mode_available)
++	if (huawei->charge_mode_available)
+ 		return huawei_wmi_charge_mode_set(start, end);
+ 
+ 	arg.cmd = BATTERY_THRESH_SET;
+@@ -532,7 +532,7 @@ static int huawei_wmi_battery_set(int start, int end)
+ 	 * make sure these values make their way to EC memory.
+ 	 */
+ 	if (quirks && quirks->battery_reset && start == 0 && end == 100) {
+-		err = huawei_wmi_battery_set(0, 0);
++		err = huawei_wmi_battery_set(huawei, 0, 0);
+ 		if (err)
+ 			return err;
+ 
+@@ -544,13 +544,18 @@ static int huawei_wmi_battery_set(int start, int end)
+ 	return err;
+ }
+ 
++/*
++ * The per-battery files belong to the ACPI battery. They access the platform
++ * controller only while its battery hook is registered.
++ */
+ static ssize_t charge_control_start_threshold_show(struct device *dev,
+ 		struct device_attribute *attr,
+ 		char *buf)
+ {
++	struct huawei_wmi *huawei = platform_get_drvdata(huawei_pdev);
+ 	int err, start;
+ 
+-	err = huawei_wmi_battery_get(&start, NULL);
++	err = huawei_wmi_battery_get(huawei, &start, NULL);
+ 	if (err)
+ 		return err;
+ 
+@@ -561,9 +566,10 @@ static ssize_t charge_control_end_threshold_show(struct device *dev,
+ 		struct device_attribute *attr,
+ 		char *buf)
+ {
++	struct huawei_wmi *huawei = platform_get_drvdata(huawei_pdev);
+ 	int err, end;
+ 
+-	err = huawei_wmi_battery_get(NULL, &end);
++	err = huawei_wmi_battery_get(huawei, NULL, &end);
+ 	if (err)
+ 		return err;
+ 
+@@ -574,9 +580,10 @@ static ssize_t charge_control_thresholds_show(struct device *dev,
+ 		struct device_attribute *attr,
+ 		char *buf)
+ {
++	struct huawei_wmi *huawei = dev_get_drvdata(dev);
+ 	int err, start, end;
+ 
+-	err = huawei_wmi_battery_get(&start, &end);
++	err = huawei_wmi_battery_get(huawei, &start, &end);
+ 	if (err)
+ 		return err;
+ 
+@@ -587,16 +594,17 @@ static ssize_t charge_control_start_threshold_store(struct device *dev,
+ 		struct device_attribute *attr,
+ 		const char *buf, size_t size)
+ {
++	struct huawei_wmi *huawei = platform_get_drvdata(huawei_pdev);
+ 	int err, start, end;
+ 
+-	err = huawei_wmi_battery_get(NULL, &end);
++	err = huawei_wmi_battery_get(huawei, NULL, &end);
+ 	if (err)
+ 		return err;
+ 
+ 	if (sscanf(buf, "%d", &start) != 1)
+ 		return -EINVAL;
+ 
+-	err = huawei_wmi_battery_set(start, end);
++	err = huawei_wmi_battery_set(huawei, start, end);
+ 	if (err)
+ 		return err;
+ 
+@@ -607,16 +615,17 @@ static ssize_t charge_control_end_threshold_store(struct device *dev,
+ 		struct device_attribute *attr,
+ 		const char *buf, size_t size)
+ {
++	struct huawei_wmi *huawei = platform_get_drvdata(huawei_pdev);
+ 	int err, start, end;
+ 
+-	err = huawei_wmi_battery_get(&start, NULL);
++	err = huawei_wmi_battery_get(huawei, &start, NULL);
+ 	if (err)
+ 		return err;
+ 
+ 	if (sscanf(buf, "%d", &end) != 1)
+ 		return -EINVAL;
+ 
+-	err = huawei_wmi_battery_set(start, end);
++	err = huawei_wmi_battery_set(huawei, start, end);
+ 	if (err)
+ 		return err;
+ 
+@@ -627,12 +636,13 @@ static ssize_t charge_control_thresholds_store(struct device *dev,
+ 		struct device_attribute *attr,
+ 		const char *buf, size_t size)
+ {
++	struct huawei_wmi *huawei = dev_get_drvdata(dev);
+ 	int err, start, end;
+ 
+ 	if (sscanf(buf, "%d %d", &start, &end) != 2)
+ 		return -EINVAL;
+ 
+-	err = huawei_wmi_battery_set(start, end);
++	err = huawei_wmi_battery_set(huawei, start, end);
+ 	if (err)
+ 		return err;
+ 
+@@ -686,7 +696,7 @@ static void huawei_wmi_battery_setup(struct device *dev)
+ 					!huawei_wmi_charge_mode_get(&values) &&
+ 					memchr_inv(&values, 0, sizeof(values));
+ 	huawei->battery_available = true;
+-	if (huawei_wmi_battery_get(NULL, NULL)) {
++	if (huawei_wmi_battery_get(huawei, NULL, NULL)) {
+ 		huawei->battery_available = false;
+ 		return;
+ 	}
