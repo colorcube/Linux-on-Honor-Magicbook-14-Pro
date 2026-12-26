@@ -89,7 +89,8 @@ details, custom DSDT builds, and uninstall instructions.
 - **Fedora-based with Secure Boot:** [Evernight Vista](https://copr.fedorainfracloud.org/coprs/evernightvista/evernight-vista)
   ships a kernel with the DSDT built in. To install it on the FMB-P, use the **Honor Edition**
   ISO from SourceForge: it includes the FMB-P drivers and the DSDT fix, so you don't need our
-  COPR packages there.
+  COPR packages there. Vista 45.0 (planned for 1 January 2027) also supports the performance
+  mode with its kernel 7.4.
 - **Others:** `install.sh` also supports apt/initramfs-tools on a best-effort basis.
 
 We're happy to build packages for other distributions if someone can test them, so

@@ -14,6 +14,8 @@ Verified on Fedora 44 (KDE), kernel 7.3, BIOS 1.13 global.
   `snd-intel-dspcfg.dsp_driver=3`, `snd-hda-intel.model=generic`.
 - **Evernight Vista** (Fedora-based): use its **Honor Edition** ISO from SourceForge. It
   includes the FMB-P drivers and the DSDT fix, so you don't need the COPR packages below.
+  Vista 45.0 (planned for 1 January 2027) also supports the performance mode with its
+  kernel 7.4.
 
 ## 2. Install (COPR packages, recommended)
 
