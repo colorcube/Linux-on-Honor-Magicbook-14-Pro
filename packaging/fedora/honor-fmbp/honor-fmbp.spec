@@ -8,7 +8,7 @@
 %global wmi_ver      7.3.2
 
 Name:           honor-fmbp
-Version:        1.1.1
+Version:        1.1.2
 Release:        1%{?dist}
 Summary:        Linux support for the HONOR MagicBook Pro 14 2025 (FMB-P)
 License:        GPL-2.0-or-later AND GPL-2.0-only AND CC-BY-4.0 AND LicenseRef-OEM-firmware-derived
@@ -265,6 +265,13 @@ modprobe honor-fmbp-kbdlight >/dev/null 2>&1 || :
 %{_usrsrc}/huawei-wmi-fmbp-%{wmi_ver}/
 
 %changelog
+* Sat Dec 26 2026 René Fritz <13253123+colorcube@users.noreply.github.com> - 1.1.2-1
+- huawei-wmi: on kernel 7.3, v6 of Fuwei Xie's platform_profile series instead of
+  v5; battery thresholds still through \SBTT (DKMS 7.3.2) (mrueg, #71)
+- build: refuse a prebuilt DSDT whose OEM revision the kernel would ignore
+  (mrueg, #72)
+- install.sh: remove every installed DKMS version of a module (mrueg, #70)
+
 * Wed Dec 16 2026 René Fritz <13253123+colorcube@users.noreply.github.com> - 1.1.1-1
 - dsdt: refuse to erase honor-fmbp-dsdt on an FMB-P with a selected table unless
   /etc/honor-fmbp/allow-dsdt-removal exists (one-shot), so removing the metapackage
