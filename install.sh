@@ -346,14 +346,17 @@ dkms_name() { sed -n 's/^PACKAGE_NAME="\(.*\)"/\1/p' "$FIX/$1/dkms.conf"; }
 dkms_add() { # $1 = dir in fixes/
     local n v; n=$(dkms_name "$1"); v=$(dkms_ver "$1")
     log "Installing $n/$v (DKMS)"
-    dkms remove "$n/$v" --all >/dev/null 2>&1 || true
-    rm -rf "/usr/src/$n-$v"; cp -r "$FIX/$1" "/usr/src/$n-$v"
+    dkms_del "$1"
+    cp -r "$FIX/$1" "/usr/src/$n-$v"
     dkms install "$n/$v"
 }
-dkms_del() {
-    local n v; n=$(dkms_name "$1"); v=$(dkms_ver "$1")
-    dkms remove "$n/$v" --all 2>/dev/null || true
-    rm -rf "/usr/src/$n-$v"
+dkms_del() { # every version, also one from before a version bump
+    local n d; n=$(dkms_name "$1")
+    for d in "/usr/src/$n"-[0-9]*; do
+        [[ -d $d ]] || continue
+        dkms remove "$n/${d##*/"$n"-}" --all >/dev/null 2>&1 || true
+        rm -rf "$d"
+    done
 }
 dkms_st() { # the running kernel's entry: a build for another kernel doesn't load here
     local n st k; n=$(dkms_name "$1") k=$(uname -r)
