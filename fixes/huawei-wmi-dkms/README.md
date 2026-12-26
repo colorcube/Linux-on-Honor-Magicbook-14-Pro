@@ -85,6 +85,8 @@ driver it needs 0.1.4 or later, which reads the series' new debugfs `call` outpu
 ([yhshzh/honor-fmbp-perf#5](https://github.com/yhshzh/honor-fmbp-perf/pull/5)).
 `platform_profile` follows `honor-perf high|balanced` through the EC's mode event.
 
+If you're using Evernight Vista 45.0（Plan on Jan 1st,2027 release）and the kernel is updated to 7.4.0, performance mode is supported.
+
 ## Regenerate
 
 For a new kernel series X.Y, add `huawei-wmi-X.Y.c`:
