@@ -42,9 +42,18 @@ enum {
 	FN_LOCK_GET			= 0x00000604, /* \GFRS */
 	FN_LOCK_SET			= 0x00000704, /* \SFRS */
 	MICMUTE_LED_SET			= 0x00000b04, /* \SMLS */
+	KBD_BACKLIGHT_GET		= 0x00000602, /* \GLIV */
+	KBD_BACKLIGHT_SET		= 0x00000702, /* \SLIV */
 	POWER_MODE_GET			= 0x00000e04, /* \GTUB */
 	POWER_MODE_SET			= 0x00000f04, /* \STUB */
 };
+
+/* The EC stores the keyboard backlight level doubled: off/low/high = 0/2/4. */
+#define KBD_BACKLIGHT_MAX		2
+#define KBD_BACKLIGHT_STEP		2
+/* The \GLIV payload excludes the status byte. \SLIV takes the full argument. */
+#define KBD_BACKLIGHT_GET_LEVEL_OFFSET	1
+#define KBD_BACKLIGHT_SET_LEVEL_OFFSET	2
 
 union hwmi_arg {
 	u64 cmd;
@@ -55,14 +64,20 @@ struct quirk_entry {
 	bool battery_reset;
 	bool ec_micmute;
 	bool report_brightness;
+	bool kbd_backlight;
 };
 
-static struct quirk_entry quirk_unknown = {};
-static struct quirk_entry *quirks = &quirk_unknown;
+static struct quirk_entry *quirks;
 
 struct huawei_wmi_debug {
 	struct dentry *root;
 	u64 arg;
+};
+
+enum hwmi_profile_state {
+	HWMI_PROFILE_SYNCED,		/* Suppress duplicate events. */
+	HWMI_PROFILE_STALE,		/* Read the firmware before using the cache. */
+	HWMI_PROFILE_NOTIFY_PENDING,	/* Valid cache, but other listeners need an update. */
 };
 
 struct huawei_wmi {
@@ -72,11 +87,13 @@ struct huawei_wmi {
 
 	struct huawei_wmi_debug debug;
 	struct led_classdev cdev;
+	struct led_classdev kbd_cdev;
 	struct device *dev;
 
 	struct mutex wmi_lock;
 	struct device *profile_dev;
-	enum platform_profile_option reported_profile;
+	enum platform_profile_option cached_profile;
+	enum hwmi_profile_state profile_state;
 };
 
 /* The existing platform device owns the system-wide userspace paths. */
@@ -156,6 +173,8 @@ static int __init dmi_matched(const struct dmi_system_id *dmi)
 	return 1;
 }
 
+static struct quirk_entry quirk_unknown = {
+};
 
 static struct quirk_entry quirk_battery_reset = {
 	.battery_reset = true,
@@ -164,6 +183,10 @@ static struct quirk_entry quirk_battery_reset = {
 static struct quirk_entry quirk_matebook_x = {
 	.ec_micmute = true,
 	.report_brightness = true,
+};
+
+static struct quirk_entry quirk_kbd_backlight = {
+	.kbd_backlight = true,
 };
 
 static const struct dmi_system_id huawei_quirks[] = {
@@ -184,6 +207,15 @@ static const struct dmi_system_id huawei_quirks[] = {
 			DMI_MATCH(DMI_PRODUCT_NAME, "HUAWEI MateBook X")
 		},
 		.driver_data = &quirk_matebook_x
+	},
+	{
+		.callback = dmi_matched,
+		.ident = "Huawei MACHC-WAX9",
+		.matches = {
+			DMI_MATCH(DMI_SYS_VENDOR, "HUAWEI"),
+			DMI_MATCH(DMI_PRODUCT_NAME, "MACHC-WAX9"),
+		},
+		.driver_data = &quirk_kbd_backlight
 	},
 	{  }
 };
@@ -236,6 +268,12 @@ static int huawei_wmi_cmd(struct huawei_wmi *huawei, u64 arg, u8 *buf, size_t bu
 
 /* Native firmware profiles: no RAPL writes and no periodic enforcement. */
 
+enum {
+	HWMI_MODE_SMART		= 0,
+	HWMI_MODE_PERFORMANCE	= 1,
+	HWMI_MODE_HUNTER	= 3,
+};
+
 static int huawei_wmi_read_profile(struct huawei_wmi *huawei, enum platform_profile_option *profile)
 {
 	u8 state;
@@ -244,19 +282,37 @@ static int huawei_wmi_read_profile(struct huawei_wmi *huawei, enum platform_prof
 	len = huawei_wmi_cmd(huawei, POWER_MODE_GET, &state, sizeof(state));
 	if (len < 0)
 		return len;
-	if (!len || state > 1)
+	if (!len)
 		return -ENODATA;
 
-	*profile = state ? PLATFORM_PROFILE_PERFORMANCE : PLATFORM_PROFILE_BALANCED;
-	return 0;
+	switch (state) {
+	case HWMI_MODE_SMART:
+		*profile = PLATFORM_PROFILE_BALANCED;
+		return 0;
+	case HWMI_MODE_PERFORMANCE:
+	case HWMI_MODE_HUNTER:
+		/* DRA-XX can report HUNTER. Never request it through STUB. */
+		*profile = PLATFORM_PROFILE_PERFORMANCE;
+		return 0;
+	default:
+		return -ENODATA;
+	}
 }
 
 static int huawei_wmi_profile_get(struct device *dev, enum platform_profile_option *profile)
 {
 	struct huawei_wmi *huawei = dev_get_drvdata(dev);
+	int err;
 
 	guard(mutex)(&huawei->wmi_lock);
-	*profile = huawei->reported_profile;
+	if (huawei->profile_state == HWMI_PROFILE_STALE) {
+		err = huawei_wmi_read_profile(huawei, &huawei->cached_profile);
+		if (err)
+			return err;
+		huawei->profile_state = HWMI_PROFILE_NOTIFY_PENDING;
+	}
+
+	*profile = huawei->cached_profile;
 	return 0;
 }
 
@@ -265,18 +321,45 @@ static int huawei_wmi_profile_set(struct device *dev,
 {
 	struct huawei_wmi *huawei = dev_get_drvdata(dev);
 	union hwmi_arg arg = { .cmd = POWER_MODE_SET };
-	int err;
+	int err = 0;
 
-	if (profile != PLATFORM_PROFILE_BALANCED &&
-	    profile != PLATFORM_PROFILE_PERFORMANCE)
+	switch (profile) {
+	case PLATFORM_PROFILE_BALANCED:
+		arg.args[2] = HWMI_MODE_SMART;
+		break;
+	case PLATFORM_PROFILE_PERFORMANCE:
+		arg.args[2] = HWMI_MODE_PERFORMANCE;
+		break;
+	default:
 		return -EOPNOTSUPP;
+	}
 
-	arg.args[2] = (profile == PLATFORM_PROFILE_PERFORMANCE);
+	scoped_guard(mutex, &huawei->wmi_lock) {
+		/*
+		 * CREF-XX rejects even redundant writes on battery. Check
+		 * apparent duplicates and any request made with a stale cache.
+		 */
+		if (huawei->profile_state == HWMI_PROFILE_STALE ||
+		    profile == huawei->cached_profile) {
+			err = huawei_wmi_read_profile(huawei, &huawei->cached_profile);
+			if (err)
+				return err;
+			/* Keep the new sample even if STUB fails. */
+			huawei->profile_state = HWMI_PROFILE_NOTIFY_PENDING;
+		}
 
-	guard(mutex)(&huawei->wmi_lock);
-	err = huawei_wmi_cmd(huawei, arg.cmd, NULL, 0);
-	if (!err)
-		huawei->reported_profile = profile;
+		if (profile != huawei->cached_profile)
+			err = huawei_wmi_cmd(huawei, arg.cmd, NULL, 0);
+
+		/* The core notifies on success, including a no-op. */
+		if (!err) {
+			huawei->cached_profile = profile;
+			huawei->profile_state = HWMI_PROFILE_SYNCED;
+		}
+	}
+
+	if (err == -ENODEV && power_supply_is_system_supplied() == 0)
+		return -EBUSY;
 
 	return err;
 }
@@ -299,7 +382,7 @@ static int huawei_wmi_profile_probe(void *drvdata, unsigned long *choices)
 	set_bit(PLATFORM_PROFILE_PERFORMANCE, choices);
 
 	guard(mutex)(&huawei->wmi_lock);
-	return huawei_wmi_read_profile(huawei, &huawei->reported_profile);
+	return huawei_wmi_read_profile(huawei, &huawei->cached_profile);
 }
 
 static const struct platform_profile_ops huawei_profile_ops = {
@@ -309,7 +392,8 @@ static const struct platform_profile_ops huawei_profile_ops = {
 };
 
 /*
- * Sample the firmware and notify only when the reported mode changes.
+ * Only suppress a repeated mode when listeners have already been notified.
+ * A sysfs read or a failed write may have refreshed the cache privately.
  * Return false if no profile has been sampled yet. Otherwise the event
  * is handled, even if the read fails or the mode stays the same.
  */
@@ -320,17 +404,22 @@ static bool huawei_wmi_profile_sync(struct huawei_wmi *huawei)
 	int err;
 
 	scoped_guard(mutex, &huawei->wmi_lock) {
-		if (huawei->reported_profile == PLATFORM_PROFILE_LAST)
+		if (huawei->cached_profile == PLATFORM_PROFILE_LAST)
 			return false;
 		err = huawei_wmi_read_profile(huawei, &profile);
 		if (err) {
 			dev_warn_ratelimited(huawei->dev,
 					     "Cannot read firmware profile: %d\n", err);
-			return true;
+			if (huawei->profile_state == HWMI_PROFILE_STALE)
+				return true;
+			huawei->profile_state = HWMI_PROFILE_STALE;
+		} else {
+			if (huawei->profile_state == HWMI_PROFILE_SYNCED &&
+			    profile == huawei->cached_profile)
+				return true;
+			huawei->cached_profile = profile;
+			huawei->profile_state = HWMI_PROFILE_SYNCED;
 		}
-		if (profile == huawei->reported_profile)
-			return true;
-		huawei->reported_profile = profile;
 		dev = huawei->profile_dev;
 	}
 	if (dev)
@@ -350,7 +439,7 @@ static void huawei_wmi_profile_setup(struct huawei_wmi *huawei)
 					&huawei_profile_ops);
 	if (IS_ERR(dev)) {
 		scoped_guard(mutex, &huawei->wmi_lock)
-			huawei->reported_profile = PLATFORM_PROFILE_LAST;
+			huawei->cached_profile = PLATFORM_PROFILE_LAST;
 		dev_warn(huawei->dev, "Native platform profiles unavailable: %pe\n", dev);
 		return;
 	}
@@ -367,7 +456,7 @@ static void huawei_wmi_profile_exit(struct huawei_wmi *huawei)
 		return;
 	platform_profile_remove(huawei->profile_dev);
 	huawei->profile_dev = NULL;
-	huawei->reported_profile = PLATFORM_PROFILE_LAST;
+	huawei->cached_profile = PLATFORM_PROFILE_LAST;
 }
 
 /* LEDs */
@@ -443,6 +532,56 @@ static void huawei_wmi_leds_setup(struct device *dev)
 					 &huawei->cdev);
 }
 
+/* Keyboard backlight */
+
+static enum led_brightness huawei_wmi_kbd_backlight_get(struct led_classdev *led_cdev)
+{
+	struct huawei_wmi *huawei = container_of(led_cdev, struct huawei_wmi, kbd_cdev);
+	u8 data[KBD_BACKLIGHT_GET_LEVEL_OFFSET + 1];
+	int len;
+
+	scoped_guard(mutex, &huawei->wmi_lock)
+		len = huawei_wmi_cmd(huawei, KBD_BACKLIGHT_GET, data, sizeof(data));
+	if (len <= KBD_BACKLIGHT_GET_LEVEL_OFFSET)
+		return LED_OFF;
+
+	return data[KBD_BACKLIGHT_GET_LEVEL_OFFSET] / KBD_BACKLIGHT_STEP;
+}
+
+static int huawei_wmi_kbd_backlight_set(struct led_classdev *led_cdev,
+					enum led_brightness brightness)
+{
+	struct huawei_wmi *huawei = container_of(led_cdev, struct huawei_wmi, kbd_cdev);
+	union hwmi_arg arg = { .cmd = KBD_BACKLIGHT_SET };
+
+	arg.args[KBD_BACKLIGHT_SET_LEVEL_OFFSET] = brightness * KBD_BACKLIGHT_STEP;
+
+	guard(mutex)(&huawei->wmi_lock);
+	return huawei_wmi_cmd(huawei, arg.cmd, NULL, 0);
+}
+
+static void huawei_wmi_kbd_backlight_setup(struct device *dev)
+{
+	struct huawei_wmi *huawei = dev_get_drvdata(dev);
+
+	if (!quirks || !quirks->kbd_backlight)
+		return;
+
+	scoped_guard(mutex, &huawei->wmi_lock) {
+		if (huawei_wmi_cmd(huawei, KBD_BACKLIGHT_GET, NULL, 0))
+			return;
+	}
+
+	huawei->kbd_cdev.name = "platform::kbd_backlight";
+	huawei->kbd_cdev.max_brightness = KBD_BACKLIGHT_MAX;
+	huawei->kbd_cdev.brightness_get = &huawei_wmi_kbd_backlight_get;
+	huawei->kbd_cdev.brightness_set_blocking = &huawei_wmi_kbd_backlight_set;
+
+	if (!led_classdev_register(dev, &huawei->kbd_cdev))
+		devm_add_action_or_reset(&huawei->wdev->dev, huawei_wmi_led_unregister,
+					 &huawei->kbd_cdev);
+}
+
 /* Battery protection */
 
 #define HWMI_BATTERY_THRESHOLD_PAIR_SIZE	2
@@ -450,10 +589,11 @@ static void huawei_wmi_leds_setup(struct device *dev)
 static int huawei_wmi_battery_get(struct huawei_wmi *huawei, int *start, int *end)
 {
 	u8 data[HWMI_MAX_DATA_SIZE];
-	int len;
+	int len, s, e;
 
-	scoped_guard(mutex, &huawei->wmi_lock)
-		len = huawei_wmi_cmd(huawei, BATTERY_THRESH_GET, data, sizeof(data));
+	guard(mutex)(&huawei->wmi_lock);
+
+	len = huawei_wmi_cmd(huawei, BATTERY_THRESH_GET, data, sizeof(data));
 	if (len < 0)
 		return len;
 	if (len < HWMI_BATTERY_THRESHOLD_PAIR_SIZE)
@@ -462,10 +602,13 @@ static int huawei_wmi_battery_get(struct huawei_wmi *huawei, int *start, int *en
 	/* The threshold pair can be followed by zero padding. */
 	while (len > HWMI_BATTERY_THRESHOLD_PAIR_SIZE && !data[len - 1])
 		len--;
+	s = data[len - HWMI_BATTERY_THRESHOLD_PAIR_SIZE];
+	e = data[len - 1];
+
 	if (start)
-		*start = data[len - HWMI_BATTERY_THRESHOLD_PAIR_SIZE];
+		*start = s;
 	if (end)
-		*end = data[len - 1];
+		*end = e;
 
 	return 0;
 }
@@ -1069,11 +1212,12 @@ static int huawei_wmi_method_probe(struct wmi_device *wdev, const void *context)
 	huawei->wdev = wdev;
 	huawei->dev = dev;
 	mutex_init(&huawei->wmi_lock);
-	huawei->reported_profile = PLATFORM_PROFILE_LAST;
+	huawei->cached_profile = PLATFORM_PROFILE_LAST;
 
 	dev_set_drvdata(&wdev->dev, huawei);
 	platform_set_drvdata(huawei_pdev, huawei);
 	huawei_wmi_leds_setup(dev);
+	huawei_wmi_kbd_backlight_setup(dev);
 	huawei_wmi_fn_lock_setup(dev);
 	huawei_wmi_battery_setup(dev);
 	huawei_wmi_debugfs_setup(dev);
@@ -1163,17 +1307,20 @@ static struct platform_driver huawei_wmi_driver = {
 
 static int __init huawei_wmi_init(void)
 {
+	struct platform_device *pdev;
 	int err;
 
+	quirks = &quirk_unknown;
 	dmi_check_system(huawei_quirks);
 	if (battery_reset != -1)
 		quirks->battery_reset = battery_reset;
 	if (report_brightness != -1)
 		quirks->report_brightness = report_brightness;
 
-	huawei_pdev = platform_device_register_simple("huawei-wmi", PLATFORM_DEVID_NONE, NULL, 0);
-	if (IS_ERR(huawei_pdev))
-		return PTR_ERR(huawei_pdev);
+	pdev = platform_device_register_simple("huawei-wmi", PLATFORM_DEVID_NONE, NULL, 0);
+	if (IS_ERR(pdev))
+		return PTR_ERR(pdev);
+	huawei_pdev = pdev;
 
 	err = platform_driver_register(&huawei_wmi_driver);
 	if (err)

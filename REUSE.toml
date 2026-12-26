@@ -25,8 +25,8 @@ SPDX-FileCopyrightText = ["The libfprint contributors", "2026 codethinki", "2026
 SPDX-License-Identifier = "LGPL-2.1-or-later"
 
 [[annotations]]
-path = ["fixes/huawei-wmi-dkms/huawei-wmi-*.c", "fixes/huawei-wmi-dkms/fmbp-keymap.patch", "fixes/huawei-wmi-dkms/platform-profile-v5/*.patch"]
+path = ["fixes/huawei-wmi-dkms/huawei-wmi-*.c", "fixes/huawei-wmi-dkms/fmbp-keymap.patch", "fixes/huawei-wmi-dkms/no-charge-mode.patch", "fixes/huawei-wmi-dkms/platform-profile-v6/**/*.patch"]
 precedence = "aggregate"
-SPDX-FileCopyrightText = ["Ayman Bagabas and the Linux kernel contributors", "2024 egormanga", "2026 tsukasagenesis", "2026 Fuwei Xie", "2026 Eren Özen"]
+SPDX-FileCopyrightText = ["Ayman Bagabas and the Linux kernel contributors", "2024 egormanga", "2026 tsukasagenesis", "2026 Fuwei Xie", "2026 Eren Özen", "2026 Cian Ruane"]
 SPDX-License-Identifier = "GPL-2.0-only"
 
